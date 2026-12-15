@@ -14,6 +14,11 @@ export async function mutate(q:Q,u:Record<string,string>,a:string,b:Input){
  await q("insert into audit(uid,action,details) values($1,'access',$2)",uid,{target:b.uid})
  return ok
  }
+ if(a==='create'&&!b.e){
+ check(u.admin)
+ const [v]=await q("insert into events(title,status,seats,opens,closes,starts,ends,results,config) values($1,'Taslak',1,now(),now()+interval '1 day',now()+interval '2 day',now()+interval '3 day',now()+interval '4 day','{}') returning id",str(b.title))
+ return mutate(q,u,'edit',{...b,e:v.id})
+ }
  const e=id(b.e)
  const [ev]=await q('select *,now() as clock from events where id=$1 for update',e)
  check(ev)
@@ -111,7 +116,7 @@ export async function mutate(q:Q,u:Record<string,string>,a:string,b:Input){
  const map=new Map<number,string>()
  check(people.every(p=>b[p.uid]))
  for(const p of people){
- const n=num(b[p.uid],people.length)
+ const n=num(b[p.uid],people.length);check(people.filter(x=>b[x.uid]===b[p.uid]).length<=size,'Takım boyutu aşıldı.',400)
  if(!map.has(n))map.set(n,(await one('insert into teams(e,name) values($1,$2) returning id',e,str(b.prefix||'Takım')+' '+n)).id)
  await q('update applications set team=$1 where uid=$2 and e=$3',map.get(n),p.uid,e)
  detail[p.uid]=n}
