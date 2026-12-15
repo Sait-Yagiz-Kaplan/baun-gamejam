@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+onlyBuiltDependencies:
+  - sharp
+  - '@nestjs/core'
+overrides:
+  'archiver-node>minimatch': ^11.0.8
