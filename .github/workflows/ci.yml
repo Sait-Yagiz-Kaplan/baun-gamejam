@@ -40,11 +40,16 @@ jobs:
           echo "DEMO_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           echo "DEMO=1" >> "$GITHUB_ENV"
       - run: |
+          APP_ORIGIN=https://app.example.test GAME_ORIGIN=https://games.example.test SMTP_URL=smtp://mail:1025 MAIL_FROM=jam@example.test docker compose -f compose.yml -f compose.prod.yml config -q
           docker compose -f compose.yml -f compose.dev.yml config -q
           docker compose -f compose.yml -f compose.dev.yml build web
           docker compose -f compose.yml -f compose.dev.yml up --no-build -d
           curl --retry 45 --retry-delay 3 --retry-all-errors -fsS http://127.0.0.1:3077/api/state -o /tmp/events.json
           jq -e '.events | length == 3' /tmp/events.json
+          docker compose exec -T db pg_dump -U jam -Fc -f /tmp/jam.dump jam
+          docker compose exec -T db createdb -U jam restored
+          docker compose exec -T db pg_restore -U jam --exit-on-error -d restored /tmp/jam.dump
+          test "$(docker compose exec -T db psql -U jam -d restored -Atc 'select count(*) from events')" = 3
       - if: failure()
         run: docker compose -f compose.yml -f compose.dev.yml logs --tail 40 web migrate
       - if: always()

@@ -1,179 +1,1778 @@
-'use client'
-import {useState,useEffect,FormEvent,CSSProperties,ReactNode} from 'react'
-import {Sun,Moon,ArrowUpRight,ArrowRight,CalendarDays,MapPin,UsersRound,Gamepad2,Check,Bell,ChevronRight,Clock3,Search,LogOut,Menu,X,Trophy,Download} from 'lucide-react'
-import Image from 'next/image'
-type Dict=Record<string,string>
-type EventInfo={id:string,title:string,status:string,opens:string,closes:string,starts:string,ends:string,results:string,seats:number,participants:number,applicants:number,teams:number,games:number,config:Dict,roles:string[]}
-type Row=Dict&{info:Dict,body:Dict,details:Dict}
-type State={player:string,demo:boolean,org:boolean,staff:boolean,member:boolean,judge:boolean,events:EventInfo[],ev:EventInfo,u:Dict,me?:Row,apps:Row[],teams:Row[],users:Row[],people:Row[],games:Row[],payments:Row[],attendance:Row[],roles:Row[],entries:Row[],lessons:Row[],inbox:Dict[],certs:Row[],audit:Row[]}
-const dt=(s:string,time=false)=>new Date(s).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',...(time?{hour:'2-digit',minute:'2-digit'}:{})})
-const inputDate=(s:string)=>new Date(Date.parse(s)-new Date(s).getTimezoneOffset()*60000).toISOString().slice(0,16)
-const phases=(v:EventInfo,t:number)=>v.status==='Arşiv'?'Arşiv':v.status==='Taslak'?'Taslak':t<Date.parse(v.opens)?'Yakında':t<Date.parse(v.closes)?'Başvurular açık':t<Date.parse(v.starts)?'Eğitim':t<Date.parse(v.ends)?'Yarışma sürüyor':t<Date.parse(v.results)?'Jüri aşaması':'Tamamlandı'
-const art=(v:EventInfo)=>'/scene'+(v.status==='Arşiv'?2:v.title.includes('Kampüs')?1:0)+'.png'
-const fields:Dict={title:'Başlık',email:'E-posta',name:'Ad soyad',password:'Parola',school:'Üniversite',department:'Bölüm',student:'Öğrenci numarası',github:'GitHub',portfolio:'Portfolyo',text:'Açıklama',video:'Video bağlantısı',skill:'Uzmanlık',seats:'Kontenjan',theme:'Yarışma teması',color:'Vurgu rengi',place:'Konum',description:'Tanıtım',opens:'Başvuru başlangıcı',closes:'Son başvuru',starts:'Jam başlangıcı',ends:'Teslim sonu',results:'Sonuçlar',threshold:'Devam eşiği (%)',certificate:'Belge başlığı',questions:'Sorular (virgülle)',creative:'Yaratıcı alanlar',criteria:'Başvuru ölçütleri',rubric:'Jüri ölçütleri',minutes:'Süre (dk)',at:'Tarih ve saat',material:'Materyal',rate:'Saatlik ücret (₺)',note:'Düzeltme gerekçesi',id:'Belge numarası',marks:'Puanlar (virgülle)',reason:'Gerekçe',role:'Rol',state:'Durum',hours:'Davet süresi (saat)',uid:'Kişi',team:'Takım',teacher:'Eğitmen',helper:'Yardımcı',size:'Takım büyüklüğü',prefix:'Takım adı kökü',repo:'Kaynak kodu',engine:'Oyun motoru',tech:'Teknolojiler',cover:'Kapak bağlantısı',screens:'Ekran görüntüleri',approved:'Karar',feedback:'Geri bildirim',rating:'Puan (1–5)',category:'Kategori',tags:'Etiketler',amount:'Tutar (₺)',album:'Albüm',visibility:'Görünürlük',due:'Gönderim zamanı',status:'Yayın durumu',bio:'Hakkımda'}
-type Field=string|[string,string[],string?]
-const dtKeys=['at','due','opens','closes','starts','ends','results']
-const roles=['Organizatör','Eğitmen','Yardımcı','Jüri','Mentor']
-const money=(n:number)=>n.toLocaleString('tr-TR',{style:'currency',currency:'TRY'})
-const safe=(x:unknown)=>String(x??'')
-function section(label:string,body:ReactNode,open=false){return <details open={open}><summary>{label}</summary>{body}</details>}
-async function api(path:string,data?:Dict|File){
- const res=await fetch('/api/'+path,data?{method:'POST',headers:{'x-jam':'1','Content-Type':data instanceof File?data.type:'application/json'},body:data instanceof File?data:JSON.stringify(data)}:{cache:'no-store'})
- const v=await res.json()
- if(!res.ok)throw Error(v.error)
- return v
+"use client";
+import {
+  useState,
+  useEffect,
+  FormEvent,
+  CSSProperties,
+  ReactNode,
+} from "react";
+import {
+  Sun,
+  Moon,
+  ArrowUpRight,
+  ArrowRight,
+  CalendarDays,
+  MapPin,
+  UsersRound,
+  Gamepad2,
+  Check,
+  Bell,
+  ChevronRight,
+  Clock3,
+  Search,
+  LogOut,
+  Menu,
+  X,
+  Trophy,
+  Download,
+} from "lucide-react";
+import Image from "next/image";
+type Dict = Record<string, string>;
+type EventInfo = {
+  id: string;
+  title: string;
+  status: string;
+  opens: string;
+  closes: string;
+  starts: string;
+  ends: string;
+  results: string;
+  seats: number;
+  participants: number;
+  applicants: number;
+  teams: number;
+  games: number;
+  config: Dict;
+  roles: string[];
+};
+type Row = Dict & { info: Dict; body: Dict; details: Dict };
+type State = {
+  player: string;
+  demo: boolean;
+  org: boolean;
+  staff: boolean;
+  member: boolean;
+  judge: boolean;
+  events: EventInfo[];
+  ev: EventInfo;
+  u: Dict;
+  me?: Row;
+  apps: Row[];
+  teams: Row[];
+  users: Row[];
+  people: Row[];
+  games: Row[];
+  rates: Row[];
+  payments: Row[];
+  attendance: Row[];
+  roles: Row[];
+  entries: Row[];
+  lessons: Row[];
+  inbox: Dict[];
+  certs: Row[];
+  audit: Row[];
+};
+const dt = (s: string, time = false) =>
+  new Date(s).toLocaleDateString("tr-TR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    ...(time ? { hour: "2-digit", minute: "2-digit" } : {}),
+  });
+const inputDate = (s: string) =>
+  new Date(Date.parse(s) - new Date(s).getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+const phases = (v: EventInfo, t: number) =>
+  v.status === "Arşiv"
+    ? "Arşiv"
+    : v.status === "Taslak"
+      ? "Taslak"
+      : t < Date.parse(v.opens)
+        ? "Yakında"
+        : t < Date.parse(v.closes)
+          ? "Başvurular açık"
+          : t < Date.parse(v.starts)
+            ? "Eğitim"
+            : t < Date.parse(v.ends)
+              ? "Yarışma sürüyor"
+              : t < Date.parse(v.results)
+                ? "Jüri aşaması"
+                : "Tamamlandı";
+const art = (v: EventInfo) =>
+  "/scene" +
+  (v.status === "Arşiv" ? 2 : v.title.includes("Kampüs") ? 1 : 0) +
+  ".png";
+const fields: Dict = {
+  title: "Başlık",
+  email: "E-posta",
+  name: "Ad soyad",
+  password: "Parola",
+  school: "Üniversite",
+  department: "Bölüm",
+  student: "Öğrenci numarası",
+  github: "GitHub",
+  portfolio: "Portfolyo",
+  text: "Açıklama",
+  video: "Video bağlantısı",
+  skill: "Uzmanlık",
+  seats: "Kontenjan",
+  theme: "Yarışma teması",
+  color: "Vurgu rengi",
+  place: "Konum",
+  description: "Tanıtım",
+  opens: "Başvuru başlangıcı",
+  closes: "Son başvuru",
+  starts: "Jam başlangıcı",
+  ends: "Teslim sonu",
+  results: "Sonuçlar",
+  threshold: "Devam eşiği (%)",
+  certificate: "Belge başlığı",
+  questions: "Sorular (virgülle)",
+  creative: "Yaratıcı alanlar",
+  criteria: "Başvuru ölçütleri",
+  rubric: "Jüri ölçütleri",
+  minutes: "Süre (dk)",
+  at: "Tarih ve saat",
+  material: "Materyal",
+  rate: "Saatlik ücret (₺)",
+  note: "Düzeltme gerekçesi",
+  id: "Belge numarası",
+  marks: "Puanlar (virgülle)",
+  reason: "Gerekçe",
+  role: "Rol",
+  state: "Durum",
+  hours: "Davet süresi (saat)",
+  uid: "Kişi",
+  team: "Takım",
+  teacher: "Eğitmen",
+  helper: "Yardımcı",
+  size: "Takım büyüklüğü",
+  prefix: "Takım adı kökü",
+  repo: "Kaynak kodu",
+  engine: "Oyun motoru",
+  tech: "Teknolojiler",
+  cover: "Kapak bağlantısı",
+  screens: "Ekran görüntüleri",
+  approved: "Karar",
+  feedback: "Geri bildirim",
+  rating: "Puan (1–5)",
+  category: "Kategori",
+  tags: "Etiketler",
+  amount: "Tutar (₺)",
+  album: "Albüm",
+  visibility: "Görünürlük",
+  due: "Gönderim zamanı",
+  status: "Yayın durumu",
+  bio: "Hakkımda",
+};
+type Field = string | [string, string[], string?];
+const dtKeys = ["at", "due", "opens", "closes", "starts", "ends", "results"];
+const roles = ["Organizatör", "Eğitmen", "Yardımcı", "Jüri", "Mentor"];
+const money = (n: number) =>
+  n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
+const safe = (x: unknown) => String(x ?? "");
+function section(label: string, body: ReactNode, open = false) {
+  return (
+    <details open={open}>
+      <summary>{label}</summary>
+      {body}
+    </details>
+  );
 }
-function addr(tab:string,e='',game=''){return '/?tab='+encodeURIComponent(tab)+(e?'&e='+e:'')+(game?'&game='+game:'')}
-export default function Page(){
- const [size,saveSize]=useState('4')
- const [data,set]=useState<State>(),[tab,setTab]=useState('Ana sayfa'),[error,fail]=useState(''),[msg,say]=useState(''),[busy,lock]=useState(false),[light,toggle]=useState(false),[mobile,menu]=useState(false),[filter,search]=useState(''),[tick,time]=useState(0),[qr,code]=useState<Dict>(),[preview,plan]=useState<Dict[]>([]),[secret,remember]=useState(''),[game,gameId]=useState('')
- useEffect(()=>{
- const p=new URLSearchParams(location.search),[mode,key]=location.hash.slice(1).split('=')
- const target=key&&['activate','reset','scan'].includes(mode)?mode:p.get('tab')||'Ana sayfa'
- const load=()=>api('state'+(p.get('e')?'?e='+p.get('e'):'')).then(set).catch(x=>fail(x.message))
- Promise.resolve().then(()=>{setTab(target);remember(key);gameId(p.get('game')||'');toggle(localStorage.theme==='light');time(Date.now());return load()})
- const t=setInterval(()=>time(Date.now()),1000),refresh=setInterval(load,target==='Duvar'?10000:60000)
- return()=>{clearInterval(t);clearInterval(refresh)}
- },[])
- useEffect(()=>{if(msg||error){const t=setTimeout(()=>{say('');if(data)fail('')},5000);return()=>clearTimeout(t)}},[msg,error,data])
- if(!data)return <main aria-live="polite">{error?<><p>{error}</p><a href={addr("Ana sayfa")}>Başlangıca dön</a></>:<div className="skeleton">BAUN GameJam</div>}</main>
- const d=data,u=d.u,ev=d.ev,e=ev?.id||'',cfg=ev?.config||{},me=d.me,logged=!!u.id,org=d.org||!!u.admin,staff=d.staff,member=d.member,teams=d.teams||[],team=teams.find(x=>x.id===me?.team),apps=d.apps||[],entries=d.entries||[],people=d.people||[],games=d.games||[],all=d.events
- const phase=ev?phases(ev,tick):'',active=ev?.status!=='Arşiv',open=phase==='Başvurular açık'
- const navigate=(s:string,event=e)=>{location.href=addr(s,event)}
- const nav=(s:string,label=s,event=e)=><a key={s} className={tab===s?'selected':''} href={addr(s,event)}>{label}</a>
- const panel=['Panelim','Program','Takım','Teslimler','Duvar','Belgeler','Bildirimler',...(org?['Etkinlik yönetimi','Adaylar','Organizasyon','İşlem geçmişi']:[]),...(staff?['Hakedişler']:[]),...(d.judge?['Jüri']:[]),...(u.admin?['Hesaplar']:[]),'Profil']
- const list=(kind:string)=>entries.filter(x=>x.kind===kind&&!x.hidden)
- const teamOpts=teams.map(x=>x.id+'|'+x.name),personOpts=people.map(x=>x.uid+'|'+x.name)
- const teacher=(role:string)=>(d.roles||[]).filter(x=>x.role===role).map(x=>x.uid+'|'+x.name)
- const matches=(r:unknown)=>JSON.stringify(r).toLocaleLowerCase('tr').includes(filter.toLocaleLowerCase('tr'))
- const find=<label className="search"><Search size={16}/><input aria-label="Filtrele" placeholder="Filtrele…" value={filter} onChange={x=>search(x.target.value)}/></label>
- async function send(a:string,b:Dict,form:HTMLFormElement){
- if(['disable','access','decide','final','publish','allocate','paid','pay','revoke','hide','edit','issue','vote'].includes(a)||b.approved==='Onay'){if(!confirm('İşlemi onaylıyor musun?'))return}
- lock(true);fail('');say('')
- try{
- if(a==='verifyDoc'){const x=await api('verify?id='+encodeURIComponent(b.id));say(x.details.name+' · '+x.details.event+' · '+(x.revoked?'İptal edildi':'Geçerli'));return}
- if(a==='excel'||a==='csv'){
- const rows=[['Etkinlik','Başvuru','Katılım','Takım','Oyun'],...all.map(v=>[v.title,v.applicants,v.participants,v.teams,v.games])]
- const blob=a==='csv'?new Blob(['\ufeff'+rows.map(r=>r.map(c=>'"'+String(c).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n')],{type:'text/csv'}):new Blob([await (await import('write-excel-file/browser')).default(rows.map(r=>r.map(value=>({value})))).toBlob().then((v:Blob)=>v.arrayBuffer())])
- const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='BAUN-GameJam.'+(a==='csv'?a:'xlsx');link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);return}
- const file=new FormData(form).get('upload')
- if(file instanceof File&&file.size){b.file=(await api('upload?e='+e,file)).id}
- const result=await api(a,{e,...b})
- if(a==='login'){if(location.hash.startsWith('#scan'))location.reload();else navigate('Panelim');return}
- if(['logout','disable'].includes(a)){location.href=addr('Ana sayfa');return}
- if(a==='preview'){saveSize(b.size);plan(result.preview);return}
- if(a==='qr'){code(result);return}
- if(['activate','reset','scan'].includes(a)){navigate(a==='scan'?'Program':'Giriş');return}
- if(['forgot','register'].includes(a)){say('Uygun hesap için e-posta bağlantısı gönderim kuyruğuna alındı.');form.reset();return}
- if(a==='allocate')plan([])
- const fresh=await api('state'+(e?'?e='+e:''))
- set(fresh);say('İşlem başarılı.');form.reset()
- if(a==='apply')navigate('Panelim')
- }catch(err){fail((err as Error).message||'İşlem tamamlanamadı.')}finally{lock(false)}
- }
- function form(a:string,label:string,inputs:Field[]=[],params:Dict={},defaults:Dict={}){
- const submit=(x:FormEvent<HTMLFormElement>)=>{x.preventDefault();const b:Dict={...params};for(const [k,v] of new FormData(x.currentTarget))if(typeof v==='string')b[k]=v&&dtKeys.includes(k)?new Date(v).toISOString():v
- void send(a,b,x.currentTarget)}
- return <form onSubmit={submit} className={inputs.length?'fields':'inline'}>{inputs.map(f=>{
- const [raw,opts,caption]=typeof f==='string'?[f,undefined,undefined]:f,k=raw.replace('?',''),req=!raw.includes('?'),val=defaults[k]??'',type=dtKeys.includes(k)?'datetime-local':['email','password','color'].includes(k)?k:['github','repo','portfolio','cover','screens','material','video'].includes(k)?'url':['threshold','rating','minutes','rate','size','amount','hours','seats'].includes(k)?'number':'text'
- return <label key={k}>{caption||fields[k]||k}{!req&&' (isteğe bağlı)'}{k==='upload'?<input type="file" name={k} accept={a==='apply'?'.pdf':a==='post'?'.png,.jpg,.jpeg':'.zip,.html'} required={req}/>:opts?.length||opts&&!caption?<select name={k} defaultValue={val} required={req}>{!req&&<option value="">—</option>}{opts.map(s=><option key={s} value={s.split('|')[0]}>{s.split('|')[1]||s}</option>)}</select>:['description','text','feedback','bio'].includes(k)?<textarea name={k} defaultValue={val} required={req}/>:<input type={type} name={k} defaultValue={val} required={req} minLength={k==='password'?12:undefined} autoComplete={k==='password'?a==='login'?'current-password':'new-password':undefined}/>}</label>
- })}<button className={inputs.length?'primary':'small'} disabled={busy}>{label}</button></form>}
- const auth=<div className="auth"><h2>{tab==='Kayıt'?'Hesap oluştur':tab==='Şifremi unuttum'?tab:'Giriş yap'}</h2>{tab==='Kayıt'?form('register','Kayıt ol',['name','email','password']):tab==='Şifremi unuttum'?form('forgot','Bağlantı gönder',['email']):form('login','Giriş yap',['email','password'])}<p>Parola en az 12 karakter olmalı.</p><div className="row">{nav('Giriş')}{nav('Kayıt','Kayıt ol')}{nav('Şifremi unuttum')}</div></div>
- function cards(items:EventInfo[]){return <div className="cards">{items.map(v=><a key={v.id} className="card" href={addr('Etkinlik',v.id)}><div className="cover" style={{backgroundImage:'url('+art(v)+')'}}><span className="pill" style={{color:v.config.color}}>● {phases(v,tick)}</span></div><div className="pad"><h3>{v.title}<ArrowUpRight/></h3><p><CalendarDays/>{dt(v.starts)}</p><p><UsersRound/>{v.participants} katılımcı · {v.seats} kontenjan</p></div></a>)}</div>}
- const left=ev?Math.max(0,Date.parse(open?ev.closes:phase==='Eğitim'?ev.starts:ev.ends)-tick):0
- const hero=ev&&<div className="hero" style={{backgroundImage:'linear-gradient(90deg,#0b0b20f7 0%,#100e29c9 29%,transparent 67%), url('+art(ev)+')'}}><div className="heroBody"><div className="eyebrow"><i/>{phase}</div><h1>{ev.title}<b>.</b></h1><p>{cfg.description}</p><div className="row meta"><span><CalendarDays/>{dt(ev.starts)} – {dt(ev.ends)}</span><span><MapPin/>{cfg.place}</span></div><div className="row"><a className="primary" href={addr(me?'Panelim':open?'Başvur':'Program',e)}>{me?'Panelime git':open?'Hemen başvur':'Programı gör'}<ArrowRight/></a>{tab==='Ana sayfa'&&<a className="outline" href={addr('Etkinlik',e)}>Etkinliği incele</a>}</div></div>{left>0&&<div className="timer"><Clock3/>{[86400,3600,60,1].map((n,i)=><span key={n}>{String(Math.floor(left/1000/n)%(i===0?10000:i===1?24:60)).padStart(2,'0')}<small>{['Gün','Saat','Dk','Sn'][i]}</small></span>)}</div>}</div>
- const stats=<div className="stats">{[['Başvuru',ev?.applicants],['Katılımcı',ev?.participants],['Takım',ev?.teams],['Yayımlanan oyun',ev?.games]].map(([l,v])=><div key={l}>{l}<strong>{v||0}</strong></div>)}</div>
- const summary=<><h2>Etkinlik takvimi</h2>{(['opens','closes','starts','ends','results'] as const).map(k=><div className="line" key={k}>{fields[k]}<strong>{dt(ev[k],true)}</strong></div>)}{cfg.theme&&<h3>Yarışma teması · {cfg.theme}</h3>}<div className="row">{nav('Program')}{nav('Oyunlar','Oyun vitrini')}{nav('Duvar')}</div><h3>Sponsorlar</h3>{list('sponsor').map(x=><p key={x.id}>{x.body.text}</p>)}</>
- const fee=(d.payments||[]).reduce((n,p)=>n+Number(p.amount),0)
- const dynamic=(s:string):Field[]=>s.split(',').map((v,i)=>['q'+i,[],v])
- const sel:Field=['uid',personOpts]
- const evFields:Field[]=['title',['status',['Taslak','Yayında','Arşiv']],'seats','place','description','theme','color','opens','closes','starts','ends','results','questions','criteria','creative','rubric','threshold','certificate']
- const evDefaults=ev?{...cfg,title:ev.title,status:ev.status,seats:String(ev.seats),opens:inputDate(ev.opens),closes:inputDate(ev.closes),starts:inputDate(ev.starts),ends:inputDate(ev.ends),results:inputDate(ev.results)}:{}
- const count=(d.lessons||[]).filter(l=>Date.parse(l.at)<=tick).length
- const attendance=(uid:string)=>count?Math.round(100*d.attendance.filter(x=>x.uid===uid&&x.state!=='Yok'&&d.lessons.some(l=>l.id===x.lesson&&Date.parse(l.at)<=tick)).length/count):0
- function page():ReactNode{
- if(tab==='activate')return form('activate','Hesabımı etkinleştir',[],{token:secret})
- if(tab==='reset')return form('reset','Parolayı yenile',['password'],{token:secret})
- if(tab==='Sertifika')return <div className="auth"><h2>Sertifika doğrula</h2>{form('verifyDoc','Doğrula',['id'])}</div>
- if(tab==='Etkinlikler'||tab==='Arşiv')return <><h2>{tab}</h2>{find}{cards(all.filter(v=>(tab==='Etkinlikler'||v.status==='Arşiv')&&matches(v)))}</>
- if(['Giriş','Kayıt','Şifremi unuttum'].includes(tab))return auth
- if(!ev)return u.admin?form('create','İlk etkinliği oluştur',evFields):<p>Henüz yayımlanmış etkinlik yok.</p>
- if(tab==='Ana sayfa')return <>{hero}<div className="line heading"><h2>Etkinlikler</h2><a href={addr('Etkinlikler')}>Tümünü gör <ArrowRight/></a></div>{cards(all.slice(0,3))}</>
- if(tab==='Etkinlik')return <>{hero}{stats}{summary}<h2>Takımlar</h2>{teams.map(t=><div className="line" key={t.id}>{t.name}<p>{t.profile}</p></div>)}</>
- if(tab==='Program')return <>{!d.lessons.length&&<p>Henüz eğitim yok.</p>}{org&&active&&section('Yeni eğitim',form('lesson','Ekle',['title','at','minutes',['teacher',teacher('Eğitmen')],['helper?',teacher('Yardımcı')],'material?']))}
- {qr&&<div className="box"><Image unoptimized src={qr.qr} width={240} height={240} alt="İki dakikalık yoklama"/><a href={qr.link}>Yoklama bağlantısı · 2 dakika</a></div>}
- {d.lessons.map(l=><article key={l.id}><p>{dt(l.at,true)} · {l.minutes} dk</p><h3>{l.title}</h3><p>{d.roles.filter(x=>[l.teacher,l.helper].includes(x.uid)).map(x=>x.name).join(' · ')}</p>{l.material&&<a href={l.material}>Materyali aç</a>}
- {member&&<p>Yoklama · {d.attendance.find(x=>x.lesson===l.id&&x.uid===u.id)?.state||'Kayıt yok'}</p>}
- {active&&(org||[l.teacher,l.helper].includes(u.id))&&section('Yoklama ve eğitmen işlemleri',<>{form('qr','QR oluştur',[],{lesson:l.id})}{form('attend','Yoklama kaydet',[sel,['state',['Katıldı','Geç','Yok','Mazeretli']]],{lesson:l.id})}{d.attendance.filter(x=>x.lesson===l.id).map(x=><p key={x.uid}>{people.find(p=>p.uid===x.uid)?.name} · {x.state}</p>)}{form('answer','Yanıt yaz',['text'],{lesson:l.id})}{org&&form('reschedule','Tarihi değiştir',['at'],{lesson:l.id})}</>)}
- {member&&active&&section('Soru, mazeret ve değerlendirme',<>{form('question','Soru sor',['text'],{lesson:l.id})}{form('excuse','Mazeret bildir',['text'],{lesson:l.id})}{form('rating','Değerlendir',['rating','text'],{lesson:l.id})}</>)}
- {entries.filter(x=>x.body.lesson===l.title).map(x=><p key={x.id}>{x.name} · {x.body.text} {x.body.rating}</p>)}</article>)}</>
-if(tab==='Oyunlar'||tab==='Teslimler'||tab==='Jüri'){
- const visible=games.filter(x=>matches(x)&&(!game||x.id===game)&&(tab==='Oyunlar'?x.public:tab==='Jüri'?x.final:true))
- return <>{find}{tab==='Teslimler'&&team&&phase==='Yarışma sürüyor'&&section('Yeni sürüm',form('submit','Teslim et',['title','text','tech','engine','repo','cover?','screens?','video?',['upload?',[],'Oyun paketi ZIP veya tek HTML']]))}
- {!visible.length&&<p>Bu etkinlikte henüz görüntülenecek oyun yok.</p>}
- {list('award').map(x=><h3 key={x.id}><Trophy/> {x.body.text} · {teams.find(t=>t.id===x.team)?.name}</h3>)}
- {visible.map(x=><article key={x.id}><p><Gamepad2/>{x.name} · {x.info.engine} · {x.info.tech} · v{x.version} {x.final?' • Final':''}</p><h3>{x.info.title} {x.score&&<b>{x.score} puan</b>}</h3><p>{x.info.text}</p>{game&&x.public&&x.playable&&<iframe className='player' title={x.info.title} sandbox='allow-scripts' referrerPolicy='no-referrer' src={d.player+'/'+x.id}/>}<div className="row">{x.public&&<a href={addr('Oyunlar',e,x.id)}>{x.playable?'Oyunu aç':'Oyun sayfası'}</a>}{['repo','screens','video','cover'].map(k=>x.info[k]&&<a key={k} href={x.info[k]}>{fields[k]}</a>)}{x.asset&&!x.playable&&<a href={'/api/file?id='+x.asset}><Download/>İndir</a>}</div>
- <p>{x.votes} oy {org&&' · '+x.done+' jüri onayı'} {x.feedback}</p>
- {active&&x.public&&logged&&!x.voted&&tick<Date.parse(ev.results)&&form('vote','Favorim',[],{id:x.id})}
- {active&&org&&!x.public&&form(x.final?'publish':'final',x.final?'Yayımla':'Kesinleştir',[],{id:x.id})}
- {active&&d.judge&&x.final&&!x.approved&&<><p>{cfg.rubric}</p>{form('judge','Kaydet',['marks','feedback',['approved',['Taslak','Onay']]],{id:x.id})}</>}</article>)}</>}
- if(tab==='Duvar')return <>{active&&(member||org)&&section('Yeni paylaşım',form('post','Paylaş',['text',['upload?',[],'Fotoğraf'],'video?','album?','tags?',['visibility',['Katılımcılar','Herkes']]]))}{find}
- {!list('post').length&&<p>Henüz paylaşım yok.</p>}
- {list('post').filter(matches).map(p=><article key={p.id}><h3>{p.name}</h3><p>{p.body.album} · {dt(p.created,true)}</p><div>{p.body.text}</div>{p.body.file&&<Image className="photo" unoptimized width={560} height={340} src={'/api/file?id='+p.body.file} alt={p.body.text}/>}{p.body.video&&<a href={p.body.video}>Video</a>}<p>{p.body.tags} · {list('like').filter(x=>x.parent===p.id).length} beğeni</p>
- {list('comment').filter(x=>x.parent===p.id).map(x=><p key={x.id}>{x.name} · {x.body.text}{org&&form('hide','Gizle',[],{id:x.id})}</p>)}
- {active&&logged&&<>{form('like','Beğen',[],{id:p.id})}{org&&form('hide','Gizle',[],{id:p.id})}{section('Yorum veya şikâyet',<>{form('comment','Yorum yaz',['text'],{id:p.id})}{form('report','Bildir',['text'],{id:p.id})}</>)}</>}</article>)}</>
- if(!logged)return auth
- if(tab==='scan')return form('scan','Yoklamayı onayla',[],{lesson:secret.split('.')[0],code:secret.split('.')[1]})
- if(tab==='Başvur')return open&&!me?<><h3>{ev.title} başvuru formu</h3><p>{u.email} · Üniversite adresiniz veya öğrenci belgeniz organizatör tarafından incelenir.</p>{form('apply','Başvuruyu gönder',['school','department','student',['skill',['Programlama','Tasarım','Ses','Sanat']],'github?','portfolio?',['upload?',[],'Transkript PDF'],...dynamic(cfg.questions)])}</>:<p>Başvuru durumu · {me?.state||phase}</p>
- if(tab==='Panelim')return <><h2>Merhaba, {u.name.split(' ')[0]}</h2><p>{[...ev.roles,u.admin?'Sistem yöneticisi':'',me?.state||''].filter(Boolean).join(' · ')}</p>{stats}
- {me?<article><h3>{me.state}</h3><p>{me.reason}</p>{me.state==='Davet'&&<><p>{dt(me.deadline,true)} tarihine kadar yanıtla.</p>{form('accept','Katılımı onayla')}</>}{member&&<><p>Devam oranı %{attendance(u.id)}</p>{nav('Takım',team?.name||'Takımım')}</>}</article>:open&&nav('Başvur','Başvuru yap')}{summary}</>
- if(tab==='Profil')return <><p>{u.email}</p>{form('profile','Güncelle',['name','bio?'],{},u)}{!u.admin&&form('disable','Hesabımı pasifleştir')}</>
- if(tab==='Bildirimler')return <>{form('seen','Tümünü okundu işaretle')}{!d.inbox.length&&<p>Henüz bildirim yok.</p>}{d.inbox.map(x=><div className="line" key={x.id}>{x.seen?'✓':'●'} {x.body}<small>{dt(x.due,true)}</small></div>)}</>
- if(tab==='Takım')return <>
- {member&&active&&section('Yaratıcı girdilerim',form('creative','Gönder',dynamic(cfg.creative)))}
- {org&&active&&section('Dağılımı yönet',<>{form('preview','Ön izle',['size'],{},{size:'4'})}{!!preview.length&&form('allocate','Dağılımı uygula',['prefix',...preview.map((p):Field=>[p.uid,[],p.name])],{size},{prefix:'Takım',...Object.fromEntries(preview.map(p=>[p.uid,p.team]))})}{form('move','Taşı',[sel,['team',teamOpts]])}</>)}
- {teams.filter(t=>org||t.id===team?.id).map(t=><article key={t.id}><h3>{t.name}</h3><p>{people.filter(p=>p.team===t.id).map(p=>p.name).join(' · ')}</p><p>{t.profile}</p>{t.repo&&<a href={t.repo}>GitHub</a>}
- {team?.id===t.id&&active&&section('Takım işlemleri',<>{form('team','Güncelle',[['name',[],'Takım adı'],'text','repo?'],{},{name:t.name,text:t.profile,repo:t.repo})}{form('task','Görev ekle',['text'])}{form('log','Devlog ekle',['text'])}{form('mentor','Mentor iste',['text'])}</>)}
- <div className="board">{['Yapılacak','Sürüyor','Bitti'].map((s,i)=><div key={s}><strong>{s}</strong>{list('task').filter(x=>x.team===t.id&&x.body.state===s).map(x=><div className="task" key={x.id}>{x.body.text}{team?.id===t.id&&active&&form('progress',i===2?'Yeniden aç':'İlerle →',[],{id:x.id,state:['Sürüyor','Bitti','Yapılacak'][i]})}</div>)}</div>)}</div>
- {entries.filter(x=>x.team===t.id&&['log','mentor'].includes(x.kind)).map(x=><p key={x.id}>{x.kind==='log'?'Devlog':'Mentor'} · {x.body.text}</p>)}</article>)}
- {!team&&!org&&<p>Takım ataması bekleniyor.</p>}{list('creative').map(x=><p key={x.id}>{x.name} · {safe(x.body.answers)}</p>)}</>
- if(tab==='Belgeler')return <>{org&&active&&form('issue','Sertifika oluştur',[sel])}{!d.certs.length&&<p>Henüz belge yok.</p>}{d.certs.map(x=><article key={x.id}>{x.details.name}<p>{x.id}</p>{x.revoked?'İptal edildi':<><a href={'/api/pdf?id='+x.id}>PDF indir</a>{org&&form('revoke','İptal et',[],{id:x.id})}</>}</article>)}</>
- if(tab==='Hakedişler'&&staff)return <><h3>Toplam {money(fee)}</h3>{org&&active&&d.lessons.map(l=><article key={l.id}>{l.title} · {l.minutes} dk{form('pay','Süre ve tutarı onayla',[['uid',d.roles.filter(p=>[l.teacher,l.helper].includes(p.uid)).map(p=>p.uid+'|'+p.name)],'minutes','rate','note?'],{lesson:l.id},{minutes:l.minutes})}</article>)}
- {d.payments.map(p=><div className="line" key={p.id}>{p.name} · {p.minutes} dk × {p.rate} ₺/sa · {money(+p.amount)} {p.note} {p.paid?'Ödendi':org&&active?form('paid','Ödendi işaretle',[],{id:p.id}):'Bekliyor'}</div>)}</>
- if(tab==='Hesaplar'&&u.admin)return <>{find}{d.users.filter(matches).map(x=><div className="line" key={x.id}>{x.name} · {x.email}{x.id!==u.id&&form('access',x.disabled?'Etkinleştir':'Pasifleştir',[],{uid:x.id})}</div>)}</>
- if(!org)return <p>Bu alan için yetki gerekiyor.</p>
- if(tab==='Etkinlik yönetimi')return <>{active&&section('Etkinlik ve tema ayarları',form('edit','Değişiklikleri kaydet',evFields,{},evDefaults))}
- {section('Yeni etkinlik',form('create','Oluştur',evFields,{},{...evDefaults,title:'',status:'Taslak'}))}
- {section('Etkinliği kopyala',form('copy','Taslağa kopyala',['title']))}
- {nav('Etkinlik','Ön izleme')}
- {active&&<>{section('Rol ata',form('role','Ata',['email',['role',roles]]))}{section('Duyuru ve hatırlatma',form('announce','Planla',['text',['role',['Tümü','Katılıyor','Davet','Yedek',...roles]],'due?']))}</>}
- {d.roles.map(x=><p key={x.uid+x.role}>{x.name} · {x.role}</p>)}</>
- if(tab==='Adaylar')return <>{stats}{find}{apps.filter(matches).map(x=><div key={x.uid}>{section(x.name+' · '+x.state+' · '+(x.score||'—'),<>
- <p>{x.email} · {x.info.academic?'Akademik adres':'Manuel kontrol'} · {x.rejected} eski ret · %{attendance(x.uid)} devam</p>
- <p>{x.info.school} · {x.info.department} · {x.info.student} · {x.info.skill}</p><p>{safe(x.info.answers)}</p><div className="row">{x.info.github&&<a href={x.info.github}>GitHub</a>}{x.info.portfolio&&<a href={x.info.portfolio}>Portfolyo</a>}{x.transcript&&<a href={'/api/file?id='+x.transcript}>Transkript</a>}</div>
- {active&&<>{x.verified?<p>Doğrulandı</p>:form('verify','Öğrenciliği doğrula',[],{uid:x.uid})}<p>{cfg.criteria}</p>{form('review','Puanla',['marks'],{uid:x.uid})}{x.state!=='Katılıyor'&&form('decide','Kararı ilet',[['state',['Davet','Ret','Yedek']],'reason','hours?'],{uid:x.uid},{hours:'48'})}</>}</>)}</div>)}</>
- if(tab==='İşlem geçmişi')return <>{find}{d.audit.filter(matches).map((x,i)=><article key={i}>{dt(x.at,true)} · {x.name} · {x.action}<p>{JSON.stringify(x.details)}</p></article>)}</>
- if(tab==='Organizasyon'){
- const types:Dict={income:'Gelir',expense:'Gider',equipment:'Ekipman',food:'İkram',duty:'Görev',sponsor:'Sponsor',award:'Ödül',report:'Şikâyet'}
- const sum=(k:string)=>list(k).reduce((n,x)=>n+Number(x.body.amount),0)
- return <><h3>Bakiye {money(sum('income')+list('sponsor').filter(x=>x.body.category==='Nakdi').reduce((n,x)=>n+Number(x.body.amount),0)-sum('expense')-sum('food')-fee)}</h3><p>Eğitim maliyeti {money(fee)}</p>
- {active&&Object.keys(types).slice(0,-1).map(k=><div key={k}>{section(types[k],form(k,'Kaydet',['text',k==='sponsor'?['category',['Nakdi','Ayni']]:'category?','amount?',['team?',teamOpts]]))}</div>)}
- {find}{entries.filter(x=>types[x.kind]&&matches(x)).map(x=><div key={x.id} className="line">{types[x.kind]} · {x.body.text} {x.body.category} {teams.find(t=>t.id===x.team)?.name} {money(Number(x.body.amount||0))}{active&&x.kind==='report'&&form('hide','Gönderiyi gizle',[],{id:x.parent})}</div>)}
- <h3>Etkinlik karşılaştırması</h3>{all.map(v=><a key={v.id} href={addr('Organizasyon',v.id)} className="bar" style={{backgroundSize:Math.max(1,100*v.applicants/Math.max(...all.map(x=>x.applicants),1))+'% 100%'}}>{v.title} · {v.applicants} başvuru · {v.participants} katılımcı</a>)}
- {form('csv','CSV')}{form('excel','Excel')}<a download="rapor.pdf" href="/api/report">PDF</a></>}
- return <p>Sayfa bulunamadı.</p>
- }
- const inside=!!(logged&&panel.includes(tab))
- return <div className={'site '+(light?'light':'')} style={{'--accent':cfg.color||'#bdff52'} as CSSProperties}>
- <header><div className="wrap top"><a className="logo" href={addr("Ana sayfa")}><svg width="32" height="30" viewBox="0 0 16 15" fill="currentColor"><path d="M2 1h2v2H2zm10 0h2v2h-2zM4 3h8v2h2v2h2v6h-2v-3h-2v3H4v-3H2v3H0V7h2V5h2zm0 4v2h2V7zm6 0v2h2V7zM2 13h3v2H2zm9 0h3v2h-3z" fillRule="evenodd"/></svg>BAUN GameJam</a>
- <nav className={mobile?'show':''}>{['Ana sayfa','Etkinlikler','Oyunlar','Arşiv','Sertifika'].map(x=>nav(x,x,x==='Ana sayfa'?'':e))}</nav>
- <div className="row tools"><button aria-label="Temayı değiştir" onClick={()=>{toggle(!light);localStorage.theme=light?'dark':'light'}}>{light?<Moon/>:<Sun/>}</button>
- {logged?<><a aria-label="Bildirimler" href={addr('Bildirimler',e)}><Bell/></a><a className="primary" href={addr('Panelim',e)}>Panelim</a><button aria-label="Çıkış" onClick={()=>api('logout',{}).then(()=>location.href=addr('Ana sayfa')).catch(x=>fail(x.message))}><LogOut/></button></>:<a className="primary" href={addr('Giriş',e)}>Giriş yap <ArrowUpRight/></a>}
- <button aria-label="Menü" className="hamb" onClick={()=>menu(!mobile)}>{mobile?<X/>:<Menu/>}</button></div></div></header>
- <main className="wrap">{(error||msg)&&<div role="alert" className={'toast '+(error?'bad':'')}><Check/>{error||msg}</div>}
- {inside&&<div className="crumb"><select aria-label="Etkinlik" value={e} onChange={x=>navigate('Panelim',x.target.value)}>{all.map(v=><option key={v.id} value={v.id}>{v.title}</option>)}</select><ChevronRight/>{tab}</div>}
- <div className={inside?'workspace':''}>{inside&&<aside>{panel.map(x=>nav(x))}</aside>}<section>{!['Ana sayfa','Etkinlik','Etkinlikler','Arşiv','Giriş','Kayıt','Sertifika','Şifremi unuttum','Panelim'].includes(tab)&&<h2>{tab}</h2>}
- {!inside&&['Oyunlar','Duvar','Program'].includes(tab)&&<div className="row tabs">{all.map(v=><a key={v.id} className={e===v.id?'selected':''} href={addr(tab,v.id)}>{v.title}</a>)}</div>}
- {page()}</section></div></main>
- <footer className="wrap">BAUN GameJam {d.demo&&' · Sentetik demo'}<span>Balıkesir Üniversitesi</span></footer></div>
+async function api(path: string, data?: Dict | File) {
+  const res = await fetch(
+    "/api/" + path,
+    data
+      ? {
+          method: "POST",
+          headers: {
+            "x-jam": "1",
+            "Content-Type":
+              data instanceof File ? data.type : "application/json",
+          },
+          body: data instanceof File ? data : JSON.stringify(data),
+        }
+      : { cache: "no-store" },
+  );
+  const v = await res.json();
+  if (!res.ok) throw Error(v.error);
+  return v;
+}
+function addr(tab: string, e = "", game = "") {
+  return (
+    "/?tab=" +
+    encodeURIComponent(tab) +
+    (e ? "&e=" + e : "") +
+    (game ? "&game=" + game : "")
+  );
+}
+export default function Page() {
+  const [size, saveSize] = useState("4");
+  const [data, set] = useState<State>(),
+    [tab, setTab] = useState("Ana sayfa"),
+    [error, fail] = useState(""),
+    [msg, say] = useState(""),
+    [busy, lock] = useState(false),
+    [light, toggle] = useState(false),
+    [mobile, menu] = useState(false),
+    [filter, search] = useState(""),
+    [tick, time] = useState(0),
+    [qr, code] = useState<Dict>(),
+    [preview, plan] = useState<Dict[]>([]),
+    [secret, remember] = useState(""),
+    [game, gameId] = useState("");
+  useEffect(() => {
+    const p = new URLSearchParams(location.search),
+      [mode, key] = location.hash.slice(1).split("=");
+    const target =
+      key && ["activate", "reset", "scan"].includes(mode)
+        ? mode
+        : p.get("tab") || "Ana sayfa";
+    const load = () =>
+      api("state" + (p.get("e") ? "?e=" + p.get("e") : ""))
+        .then(set)
+        .catch((x) => fail(x.message));
+    Promise.resolve().then(() => {
+      setTab(target);
+      remember(key);
+      gameId(p.get("game") || "");
+      toggle(localStorage.theme === "light");
+      time(Date.now());
+      return load();
+    });
+    const t = setInterval(() => time(Date.now()), 1000),
+      refresh = setInterval(load, target === "Duvar" ? 10000 : 60000);
+    return () => {
+      clearInterval(t);
+      clearInterval(refresh);
+    };
+  }, []);
+  useEffect(() => {
+    if (msg || error) {
+      const t = setTimeout(() => {
+        say("");
+        if (data) fail("");
+      }, 5000);
+      return () => clearTimeout(t);
+    }
+  }, [msg, error, data]);
+  if (!data)
+    return (
+      <main aria-live="polite">
+        {error ? (
+          <>
+            <p>{error}</p>
+            <a href={addr("Ana sayfa")}>Başlangıca dön</a>
+          </>
+        ) : (
+          <div className="skeleton">BAUN GameJam</div>
+        )}
+      </main>
+    );
+  const d = data,
+    u = d.u,
+    ev = d.ev,
+    e = ev?.id || "",
+    cfg = ev?.config || {},
+    me = d.me,
+    logged = !!u.id,
+    org = d.org || !!u.admin,
+    staff = d.staff,
+    member = d.member,
+    teams = d.teams || [],
+    team = teams.find((x) => x.id === me?.team),
+    apps = d.apps || [],
+    entries = d.entries || [],
+    people = d.people || [],
+    games = d.games || [],
+    all = d.events;
+  const phase = ev ? phases(ev, tick) : "",
+    active = ev?.status !== "Arşiv",
+    open = phase === "Başvurular açık";
+  const navigate = (s: string, event = e) => {
+    location.href = addr(s, event);
+  };
+  const nav = (s: string, label = s, event = e) => (
+    <a key={s} className={tab === s ? "selected" : ""} href={addr(s, event)}>
+      {label}
+    </a>
+  );
+  const panel = [
+    "Panelim",
+    "Program",
+    "Takım",
+    "Teslimler",
+    "Duvar",
+    "Belgeler",
+    "Bildirimler",
+    ...(org
+      ? ["Etkinlik yönetimi", "Adaylar", "Organizasyon", "İşlem geçmişi"]
+      : []),
+    ...(staff ? ["Hakedişler"] : []),
+    ...(d.judge ? ["Jüri"] : []),
+    ...(u.admin ? ["Hesaplar"] : []),
+    "Profil",
+  ];
+  const list = (kind: string) =>
+    entries.filter((x) => x.kind === kind && !x.hidden);
+  const teamOpts = teams.map((x) => x.id + "|" + x.name),
+    personOpts = people.map((x) => x.uid + "|" + x.name);
+  const teacher = (role: string) =>
+    (d.roles || [])
+      .filter((x) => x.role === role)
+      .map((x) => x.uid + "|" + x.name);
+  const matches = (r: unknown) =>
+    JSON.stringify(r)
+      .toLocaleLowerCase("tr")
+      .includes(filter.toLocaleLowerCase("tr"));
+  const find = (
+    <label className="search">
+      <Search size={16} />
+      <input
+        aria-label="Filtrele"
+        placeholder="Filtrele…"
+        value={filter}
+        onChange={(x) => search(x.target.value)}
+      />
+    </label>
+  );
+  async function send(a: string, b: Dict, form: HTMLFormElement) {
+    if (
+      [
+        "disable",
+        "access",
+        "decide",
+        "final",
+        "publish",
+        "allocate",
+        "paid",
+        "pay",
+        "revoke",
+        "hide",
+        "edit",
+        "issue",
+        "vote",
+      ].includes(a) ||
+      b.approved === "Onay"
+    ) {
+      if (!confirm("İşlemi onaylıyor musun?")) return;
+    }
+    lock(true);
+    fail("");
+    say("");
+    try {
+      if (a === "verifyDoc") {
+        const x = await api("verify?id=" + encodeURIComponent(b.id));
+        say(
+          x.details.name +
+            " · " +
+            x.details.event +
+            " · " +
+            (x.revoked ? "İptal edildi" : "Geçerli"),
+        );
+        return;
+      }
+      if (a === "excel" || a === "csv") {
+        const rows = [
+          ["Etkinlik", "Başvuru", "Katılım", "Takım", "Oyun"],
+          ...all.map((v) => [
+            v.title,
+            v.applicants,
+            v.participants,
+            v.teams,
+            v.games,
+          ]),
+        ];
+        const blob =
+          a === "csv"
+            ? new Blob(
+                [
+                  "\ufeff" +
+                    rows
+                      .map((r) =>
+                        r
+                          .map(
+                            (c) =>
+                              '"' +
+                              String(c)
+                                .replace(/^[=+@-]/, "'$&")
+                                .replaceAll('"', '""') +
+                              '"',
+                          )
+                          .join(";"),
+                      )
+                      .join("\r\n"),
+                ],
+                { type: "text/csv" },
+              )
+            : new Blob([
+                await (
+                  await import("write-excel-file/browser")
+                )
+                  .default(rows.map((r) => r.map((value) => ({ value }))))
+                  .toBlob()
+                  .then((v: Blob) => v.arrayBuffer()),
+              ]);
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "BAUN-GameJam." + (a === "csv" ? a : "xlsx");
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 3000);
+        return;
+      }
+      const file = new FormData(form).get("upload");
+      if (file instanceof File && file.size) {
+        b.file = (await api("upload?e=" + e, file)).id;
+      }
+      const result = await api(a, { e, ...b });
+      if (a === "login") {
+        if (location.hash.startsWith("#scan")) location.reload();
+        else navigate("Panelim");
+        return;
+      }
+      if (["logout", "disable"].includes(a)) {
+        location.href = addr("Ana sayfa");
+        return;
+      }
+      if (a === "preview") {
+        saveSize(b.size);
+        plan(result.preview);
+        return;
+      }
+      if (a === "qr") {
+        code(result);
+        return;
+      }
+      if (["activate", "reset", "scan"].includes(a)) {
+        navigate(a === "scan" ? "Program" : "Giriş");
+        return;
+      }
+      if (["forgot", "register"].includes(a)) {
+        say("Uygun hesap için e-posta bağlantısı gönderim kuyruğuna alındı.");
+        form.reset();
+        return;
+      }
+      if (a === "allocate") plan([]);
+      const fresh = await api("state" + (e ? "?e=" + e : ""));
+      set(fresh);
+      say("İşlem başarılı.");
+      form.reset();
+      if (a === "apply") navigate("Panelim");
+    } catch (err) {
+      fail((err as Error).message || "İşlem tamamlanamadı.");
+    } finally {
+      lock(false);
+    }
+  }
+  function form(
+    a: string,
+    label: string,
+    inputs: Field[] = [],
+    params: Dict = {},
+    defaults: Dict = {},
+  ) {
+    const submit = (x: FormEvent<HTMLFormElement>) => {
+      x.preventDefault();
+      const b: Dict = { ...params };
+      for (const [k, v] of new FormData(x.currentTarget))
+        if (typeof v === "string")
+          b[k] = v && dtKeys.includes(k) ? new Date(v).toISOString() : v;
+      void send(a, b, x.currentTarget);
+    };
+    return (
+      <form onSubmit={submit} className={inputs.length ? "fields" : "inline"}>
+        {inputs.map((f) => {
+          const [raw, opts, caption] =
+              typeof f === "string" ? [f, undefined, undefined] : f,
+            k = raw.replace("?", ""),
+            req = !raw.includes("?"),
+            val = defaults[k] ?? "",
+            type = dtKeys.includes(k)
+              ? "datetime-local"
+              : ["email", "password", "color"].includes(k)
+                ? k
+                : [
+                      "github",
+                      "repo",
+                      "portfolio",
+                      "cover",
+                      "screens",
+                      "material",
+                      "video",
+                    ].includes(k)
+                  ? "url"
+                  : [
+                        "threshold",
+                        "rating",
+                        "minutes",
+                        "rate",
+                        "size",
+                        "amount",
+                        "hours",
+                        "seats",
+                      ].includes(k)
+                    ? "number"
+                    : "text";
+          return (
+            <label key={k}>
+              {caption || fields[k] || k}
+              {!req && " (isteğe bağlı)"}
+              {k === "upload" ? (
+                <input
+                  type="file"
+                  name={k}
+                  accept={
+                    a === "apply"
+                      ? ".pdf"
+                      : a === "post"
+                        ? ".png,.jpg,.jpeg"
+                        : ".zip,.html"
+                  }
+                  required={req}
+                />
+              ) : opts?.length || (opts && !caption) ? (
+                <select name={k} defaultValue={val} required={req}>
+                  {!req && <option value="">—</option>}
+                  {opts.map((s) => (
+                    <option key={s} value={s.split("|")[0]}>
+                      {s.split("|")[1] || s}
+                    </option>
+                  ))}
+                </select>
+              ) : ["description", "text", "feedback", "bio"].includes(k) ? (
+                <textarea name={k} defaultValue={val} required={req} />
+              ) : (
+                <input
+                  type={type}
+                  name={k}
+                  defaultValue={val}
+                  required={req}
+                  minLength={k === "password" ? 12 : undefined}
+                  autoComplete={
+                    k === "password"
+                      ? a === "login"
+                        ? "current-password"
+                        : "new-password"
+                      : undefined
+                  }
+                />
+              )}
+            </label>
+          );
+        })}
+        <button className={inputs.length ? "primary" : "small"} disabled={busy}>
+          {label}
+        </button>
+      </form>
+    );
+  }
+  const auth = (
+    <div className="auth">
+      <h2>
+        {tab === "Kayıt"
+          ? "Hesap oluştur"
+          : tab === "Şifremi unuttum"
+            ? tab
+            : "Giriş yap"}
+      </h2>
+      {tab === "Kayıt"
+        ? form("register", "Kayıt ol", ["name", "email", "password"])
+        : tab === "Şifremi unuttum"
+          ? form("forgot", "Bağlantı gönder", ["email"])
+          : form("login", "Giriş yap", ["email", "password"])}
+      <p>Parola en az 12 karakter olmalı.</p>
+      <div className="row">
+        {nav("Giriş")}
+        {nav("Kayıt", "Kayıt ol")}
+        {nav("Şifremi unuttum")}
+      </div>
+    </div>
+  );
+  function cards(items: EventInfo[]) {
+    return (
+      <div className="cards">
+        {items.map((v) => (
+          <a key={v.id} className="card" href={addr("Etkinlik", v.id)}>
+            <div
+              className="cover"
+              style={{ backgroundImage: "url(" + art(v) + ")" }}
+            >
+              <span className="pill" style={{ color: v.config.color }}>
+                ● {phases(v, tick)}
+              </span>
+            </div>
+            <div className="pad">
+              <h3>
+                {v.title}
+                <ArrowUpRight />
+              </h3>
+              <p>
+                <CalendarDays />
+                {dt(v.starts)}
+              </p>
+              <p>
+                <UsersRound />
+                {v.participants} katılımcı · {v.seats} kontenjan
+              </p>
+            </div>
+          </a>
+        ))}
+      </div>
+    );
+  }
+  const left = ev
+    ? Math.max(
+        0,
+        Date.parse(
+          open ? ev.closes : phase === "Eğitim" ? ev.starts : ev.ends,
+        ) - tick,
+      )
+    : 0;
+  const hero = ev && (
+    <div
+      className="hero"
+      style={{
+        backgroundImage:
+          "linear-gradient(90deg,#0b0b20f7 0%,#100e29c9 29%,transparent 67%), url(" +
+          art(ev) +
+          ")",
+      }}
+    >
+      <div className="heroBody">
+        <div className="eyebrow">
+          <i />
+          {phase}
+        </div>
+        <h1>
+          {ev.title}
+          <b>.</b>
+        </h1>
+        <p>{cfg.description}</p>
+        <div className="row meta">
+          <span>
+            <CalendarDays />
+            {dt(ev.starts)} – {dt(ev.ends)}
+          </span>
+          <span>
+            <MapPin />
+            {cfg.place}
+          </span>
+        </div>
+        <div className="row">
+          <a
+            className="primary"
+            href={addr(me ? "Panelim" : open ? "Başvur" : "Program", e)}
+          >
+            {me ? "Panelime git" : open ? "Hemen başvur" : "Programı gör"}
+            <ArrowRight />
+          </a>
+          {tab === "Ana sayfa" && (
+            <a className="outline" href={addr("Etkinlik", e)}>
+              Etkinliği incele
+            </a>
+          )}
+        </div>
+      </div>
+      {left > 0 && (
+        <div className="timer">
+          <Clock3 />
+          {[86400, 3600, 60, 1].map((n, i) => (
+            <span key={n}>
+              {String(
+                Math.floor(left / 1000 / n) %
+                  (i === 0 ? 10000 : i === 1 ? 24 : 60),
+              ).padStart(2, "0")}
+              <small>{["Gün", "Saat", "Dk", "Sn"][i]}</small>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+  const stats = (
+    <div className="stats">
+      {[
+        ["Başvuru", ev?.applicants],
+        ["Katılımcı", ev?.participants],
+        ["Takım", ev?.teams],
+        ["Yayımlanan oyun", ev?.games],
+      ].map(([l, v]) => (
+        <div key={l}>
+          {l}
+          <strong>{v || 0}</strong>
+        </div>
+      ))}
+    </div>
+  );
+  const summary = (
+    <>
+      <h2>Etkinlik takvimi</h2>
+      {(["opens", "closes", "starts", "ends", "results"] as const).map((k) => (
+        <div className="line" key={k}>
+          {fields[k]}
+          <strong>{dt(ev[k], true)}</strong>
+        </div>
+      ))}
+      {cfg.theme && <h3>Yarışma teması · {cfg.theme}</h3>}
+      <div className="row">
+        {nav("Program")}
+        {nav("Oyunlar", "Oyun vitrini")}
+        {nav("Duvar")}
+      </div>
+      <h3>Sponsorlar</h3>
+      {list("sponsor").map((x) => (
+        <p key={x.id}>{x.body.text}</p>
+      ))}
+    </>
+  );
+  const fee = (d.payments || []).reduce((n, p) => n + Number(p.amount), 0);
+  const dynamic = (s: string): Field[] =>
+    s.split(",").map((v, i) => ["q" + i, [], v]);
+  const sel: Field = ["uid", personOpts];
+  const evFields: Field[] = [
+    "title",
+    ["status", ["Taslak", "Yayında", "Arşiv"]],
+    "seats",
+    "place",
+    "description",
+    "theme",
+    "color",
+    "opens",
+    "closes",
+    "starts",
+    "ends",
+    "results",
+    "questions",
+    "criteria",
+    "creative",
+    "rubric",
+    "threshold",
+    "certificate",
+  ];
+  const evDefaults = ev
+    ? {
+        ...cfg,
+        title: ev.title,
+        status: ev.status,
+        seats: String(ev.seats),
+        opens: inputDate(ev.opens),
+        closes: inputDate(ev.closes),
+        starts: inputDate(ev.starts),
+        ends: inputDate(ev.ends),
+        results: inputDate(ev.results),
+      }
+    : {};
+  const count = (d.lessons || []).filter(
+    (l) => Date.parse(l.at) <= tick,
+  ).length;
+  const attendance = (uid: string) =>
+    count
+      ? Math.round(
+          (100 *
+            d.attendance.filter(
+              (x) =>
+                x.uid === uid &&
+                x.state !== "Yok" &&
+                d.lessons.some(
+                  (l) => l.id === x.lesson && Date.parse(l.at) <= tick,
+                ),
+            ).length) /
+            count,
+        )
+      : 0;
+  function page(): ReactNode {
+    if (tab === "activate")
+      return form("activate", "Hesabımı etkinleştir", [], { token: secret });
+    if (tab === "reset")
+      return form("reset", "Parolayı yenile", ["password"], { token: secret });
+    if (tab === "Sertifika")
+      return (
+        <div className="auth">
+          <h2>Sertifika doğrula</h2>
+          {form("verifyDoc", "Doğrula", ["id"])}
+        </div>
+      );
+    if (tab === "Etkinlikler" || tab === "Arşiv")
+      return (
+        <>
+          <h2>{tab}</h2>
+          {find}
+          {cards(
+            all.filter(
+              (v) =>
+                (tab === "Etkinlikler" || v.status === "Arşiv") && matches(v),
+            ),
+          )}
+        </>
+      );
+    if (["Giriş", "Kayıt", "Şifremi unuttum"].includes(tab)) return auth;
+    if (!ev)
+      return u.admin ? (
+        form("create", "İlk etkinliği oluştur", evFields)
+      ) : (
+        <p>Henüz yayımlanmış etkinlik yok.</p>
+      );
+    if (tab === "Ana sayfa")
+      return (
+        <>
+          {hero}
+          <div className="line heading">
+            <h2>Etkinlikler</h2>
+            <a href={addr("Etkinlikler")}>
+              Tümünü gör <ArrowRight />
+            </a>
+          </div>
+          {cards(all.slice(0, 3))}
+        </>
+      );
+    if (tab === "Etkinlik")
+      return (
+        <>
+          {hero}
+          {stats}
+          {summary}
+          <h2>Takımlar</h2>
+          {teams.map((t) => (
+            <div className="line" key={t.id}>
+              {t.name}
+              <p>{t.profile}</p>
+            </div>
+          ))}
+        </>
+      );
+    if (tab === "Program")
+      return (
+        <>
+          {!d.lessons.length && <p>Henüz eğitim yok.</p>}
+          {org &&
+            active &&
+            section(
+              "Yeni eğitim",
+              form("lesson", "Ekle", [
+                "title",
+                "at",
+                "minutes",
+                ["teacher", teacher("Eğitmen")],
+                ["helper?", teacher("Yardımcı")],
+                "material?",
+              ]),
+            )}
+          {qr && (
+            <div className="box">
+              <Image
+                unoptimized
+                src={qr.qr}
+                width={240}
+                height={240}
+                alt="İki dakikalık yoklama"
+              />
+              <a href={qr.link}>Yoklama bağlantısı · 2 dakika</a>
+            </div>
+          )}
+          {d.lessons.map((l) => (
+            <article key={l.id}>
+              <p>
+                {dt(l.at, true)} · {l.minutes} dk
+              </p>
+              <h3>{l.title}</h3>
+              <p>
+                {d.roles
+                  .filter((x) => [l.teacher, l.helper].includes(x.uid))
+                  .map((x) => x.name)
+                  .join(" · ")}
+              </p>
+              {l.material && <a href={l.material}>Materyali aç</a>}
+              {member && (
+                <p>
+                  Yoklama ·{" "}
+                  {d.attendance.find((x) => x.lesson === l.id && x.uid === u.id)
+                    ?.state || "Kayıt yok"}
+                </p>
+              )}
+              {active &&
+                (org || [l.teacher, l.helper].includes(u.id)) &&
+                section(
+                  "Yoklama ve eğitmen işlemleri",
+                  <>
+                    {form("qr", "QR oluştur", [], { lesson: l.id })}
+                    {form(
+                      "attend",
+                      "Yoklama kaydet",
+                      [sel, ["state", ["Katıldı", "Geç", "Yok", "Mazeretli"]]],
+                      { lesson: l.id },
+                    )}
+                    {d.attendance
+                      .filter((x) => x.lesson === l.id)
+                      .map((x) => (
+                        <p key={x.uid}>
+                          {people.find((p) => p.uid === x.uid)?.name} ·{" "}
+                          {x.state}
+                        </p>
+                      ))}
+                    {form("answer", "Yanıt yaz", ["text"], { lesson: l.id })}
+                    {org &&
+                      form("reschedule", "Tarihi değiştir", ["at"], {
+                        lesson: l.id,
+                      })}
+                  </>,
+                )}
+              {member &&
+                active &&
+                section(
+                  "Soru, mazeret ve değerlendirme",
+                  <>
+                    {form("question", "Soru sor", ["text"], { lesson: l.id })}
+                    {form("excuse", "Mazeret bildir", ["text"], {
+                      lesson: l.id,
+                    })}
+                    {form("rating", "Değerlendir", ["rating", "text"], {
+                      lesson: l.id,
+                    })}
+                  </>,
+                )}
+              {entries
+                .filter((x) => x.body.lesson === l.title)
+                .map((x) => (
+                  <p key={x.id}>
+                    {x.name} · {x.body.text} {x.body.rating}
+                  </p>
+                ))}
+            </article>
+          ))}
+        </>
+      );
+    if (tab === "Oyunlar" || tab === "Teslimler" || tab === "Jüri") {
+      const visible = games.filter(
+        (x) =>
+          matches(x) &&
+          (!game || x.id === game) &&
+          (tab === "Oyunlar" ? x.public : tab === "Jüri" ? x.final : true),
+      );
+      return (
+        <>
+          {find}
+          {tab === "Teslimler" &&
+            team &&
+            phase === "Yarışma sürüyor" &&
+            section(
+              "Yeni sürüm",
+              form("submit", "Teslim et", [
+                "title",
+                "text",
+                "tech",
+                "engine",
+                "repo",
+                "cover?",
+                "screens?",
+                "video?",
+                ["upload?", [], "Oyun paketi ZIP veya tek HTML"],
+              ]),
+            )}
+          {!visible.length && (
+            <p>Bu etkinlikte henüz görüntülenecek oyun yok.</p>
+          )}
+          {list("award").map((x) => (
+            <h3 key={x.id}>
+              <Trophy /> {x.body.text} ·{" "}
+              {teams.find((t) => t.id === x.team)?.name}
+            </h3>
+          ))}
+          {visible.map((x) => (
+            <article key={x.id}>
+              <p>
+                <Gamepad2 />
+                {x.name} · {x.info.engine} · {x.info.tech} · v{x.version}{" "}
+                {x.final ? " • Final" : ""}
+              </p>
+              <h3>
+                {x.info.title} {x.score && <b>{x.score} puan</b>}
+              </h3>
+              <p>{x.info.text}</p>
+              {game && x.public && x.playable && (
+                <iframe
+                  className="player"
+                  title={x.info.title}
+                  sandbox="allow-scripts"
+                  referrerPolicy="no-referrer"
+                  src={d.player + "/" + x.id}
+                />
+              )}
+              <div className="row">
+                {x.public && (
+                  <a href={addr("Oyunlar", e, x.id)}>
+                    {x.playable ? "Oyunu aç" : "Oyun sayfası"}
+                  </a>
+                )}
+                {["repo", "screens", "video", "cover"].map(
+                  (k) =>
+                    x.info[k] && (
+                      <a key={k} href={x.info[k]}>
+                        {fields[k]}
+                      </a>
+                    ),
+                )}
+                {x.asset && !x.playable && (
+                  <a href={"/api/file?id=" + x.asset}>
+                    <Download />
+                    İndir
+                  </a>
+                )}
+              </div>
+              <p>
+                {x.votes} oy {org && " · " + x.done + " jüri onayı"}{" "}
+                {x.feedback}
+              </p>
+              {active &&
+                x.public &&
+                logged &&
+                !x.voted &&
+                tick < Date.parse(ev.results) &&
+                form("vote", "Favorim", [], { id: x.id })}
+              {active &&
+                org &&
+                !x.public &&
+                form(
+                  x.final ? "publish" : "final",
+                  x.final ? "Yayımla" : "Kesinleştir",
+                  [],
+                  { id: x.id },
+                )}
+              {active && d.judge && x.final && !x.approved && (
+                <>
+                  <p>{cfg.rubric}</p>
+                  {form(
+                    "judge",
+                    "Kaydet",
+                    ["marks", "feedback", ["approved", ["Taslak", "Onay"]]],
+                    { id: x.id },
+                  )}
+                </>
+              )}
+            </article>
+          ))}
+        </>
+      );
+    }
+    if (tab === "Duvar")
+      return (
+        <>
+          {active &&
+            (member || org) &&
+            section(
+              "Yeni paylaşım",
+              form("post", "Paylaş", [
+                "text",
+                ["upload?", [], "Fotoğraf"],
+                "video?",
+                "album?",
+                "tags?",
+                ["visibility", ["Katılımcılar", "Herkes"]],
+              ]),
+            )}
+          {find}
+          {!list("post").length && <p>Henüz paylaşım yok.</p>}
+          {list("post")
+            .filter(matches)
+            .map((p) => (
+              <article key={p.id}>
+                <h3>{p.name}</h3>
+                <p>
+                  {p.body.album} · {dt(p.created, true)}
+                </p>
+                <div>{p.body.text}</div>
+                {p.body.file && (
+                  <Image
+                    className="photo"
+                    unoptimized
+                    width={560}
+                    height={340}
+                    src={"/api/file?id=" + p.body.file}
+                    alt={p.body.text}
+                  />
+                )}
+                {p.body.video && <a href={p.body.video}>Video</a>}
+                <p>
+                  {p.body.tags} ·{" "}
+                  {list("like").filter((x) => x.parent === p.id).length} beğeni
+                </p>
+                {list("comment")
+                  .filter((x) => x.parent === p.id)
+                  .map((x) => (
+                    <p key={x.id}>
+                      {x.name} · {x.body.text}
+                      {org && form("hide", "Gizle", [], { id: x.id })}
+                    </p>
+                  ))}
+                {active && logged && (
+                  <>
+                    {form("like", "Beğen", [], { id: p.id })}
+                    {org && form("hide", "Gizle", [], { id: p.id })}
+                    {section(
+                      "Yorum veya şikâyet",
+                      <>
+                        {form("comment", "Yorum yaz", ["text"], { id: p.id })}
+                        {form("report", "Bildir", ["text"], { id: p.id })}
+                      </>,
+                    )}
+                  </>
+                )}
+              </article>
+            ))}
+        </>
+      );
+    if (!logged) return auth;
+    if (tab === "scan")
+      return form("scan", "Yoklamayı onayla", [], {
+        lesson: secret.split(".")[0],
+        code: secret.split(".")[1],
+      });
+    if (tab === "Başvur")
+      return open && !me ? (
+        <>
+          <h3>{ev.title} başvuru formu</h3>
+          <p>
+            {u.email} · Üniversite adresiniz veya öğrenci belgeniz organizatör
+            tarafından incelenir.
+          </p>
+          {form("apply", "Başvuruyu gönder", [
+            "school",
+            "department",
+            "student",
+            ["skill", ["Programlama", "Tasarım", "Ses", "Sanat"]],
+            "github?",
+            "portfolio?",
+            ["upload?", [], "Transkript PDF"],
+            ...dynamic(cfg.questions),
+          ])}
+        </>
+      ) : (
+        <p>Başvuru durumu · {me?.state || phase}</p>
+      );
+    if (tab === "Panelim")
+      return (
+        <>
+          <h2>Merhaba, {u.name.split(" ")[0]}</h2>
+          <p>
+            {[...ev.roles, u.admin ? "Sistem yöneticisi" : "", me?.state || ""]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {stats}
+          {me ? (
+            <article>
+              <h3>{me.state}</h3>
+              <p>{me.reason}</p>
+              {me.state === "Davet" && (
+                <>
+                  <p>{dt(me.deadline, true)} tarihine kadar yanıtla.</p>
+                  {form("accept", "Katılımı onayla")}
+                </>
+              )}
+              {member && (
+                <>
+                  <p>Devam oranı %{attendance(u.id)}</p>
+                  {nav("Takım", team?.name || "Takımım")}
+                </>
+              )}
+            </article>
+          ) : (
+            open && nav("Başvur", "Başvuru yap")
+          )}
+          {summary}
+        </>
+      );
+    if (tab === "Profil")
+      return (
+        <>
+          <p>{u.email}</p>
+          {form("profile", "Güncelle", ["name", "bio?"], {}, u)}
+          {!u.admin && form("disable", "Hesabımı pasifleştir")}
+        </>
+      );
+    if (tab === "Bildirimler")
+      return (
+        <>
+          {form("seen", "Tümünü okundu işaretle")}
+          {!d.inbox.length && <p>Henüz bildirim yok.</p>}
+          {d.inbox.map((x) => (
+            <div className="line" key={x.id}>
+              {x.seen ? "✓" : "●"} {x.body}
+              <small>{dt(x.due, true)}</small>
+            </div>
+          ))}
+        </>
+      );
+    if (tab === "Takım")
+      return (
+        <>
+          {member &&
+            active &&
+            section(
+              "Yaratıcı girdilerim",
+              form("creative", "Gönder", dynamic(cfg.creative)),
+            )}
+          {org &&
+            active &&
+            section(
+              "Dağılımı yönet",
+              <>
+                {form("preview", "Ön izle", ["size"], {}, { size: "4" })}
+                {!!preview.length &&
+                  form(
+                    "allocate",
+                    "Dağılımı uygula",
+                    [
+                      "prefix",
+                      ...preview.map((p): Field => [p.uid, [], p.name]),
+                    ],
+                    { size },
+                    {
+                      prefix: "Takım",
+                      ...Object.fromEntries(
+                        preview.map((p) => [p.uid, p.team]),
+                      ),
+                    },
+                  )}
+                {form("move", "Taşı", [sel, ["team", teamOpts]])}
+              </>,
+            )}
+          {teams
+            .filter((t) => org || t.id === team?.id)
+            .map((t) => (
+              <article key={t.id}>
+                <h3>{t.name}</h3>
+                <p>
+                  {people
+                    .filter((p) => p.team === t.id)
+                    .map((p) => p.name)
+                    .join(" · ")}
+                </p>
+                <p>{t.profile}</p>
+                {t.repo && <a href={t.repo}>GitHub</a>}
+                {team?.id === t.id &&
+                  active &&
+                  section(
+                    "Takım işlemleri",
+                    <>
+                      {form(
+                        "team",
+                        "Güncelle",
+                        [["name", [], "Takım adı"], "text", "repo?"],
+                        {},
+                        { name: t.name, text: t.profile, repo: t.repo },
+                      )}
+                      {form("task", "Görev ekle", ["text"])}
+                      {form("log", "Devlog ekle", ["text"])}
+                      {form("mentor", "Mentor iste", ["text"])}
+                    </>,
+                  )}
+                <div className="board">
+                  {["Yapılacak", "Sürüyor", "Bitti"].map((s, i) => (
+                    <div key={s}>
+                      <strong>{s}</strong>
+                      {list("task")
+                        .filter((x) => x.team === t.id && x.body.state === s)
+                        .map((x) => (
+                          <div className="task" key={x.id}>
+                            {x.body.text}
+                            {team?.id === t.id &&
+                              active &&
+                              form(
+                                "progress",
+                                i === 2 ? "Yeniden aç" : "İlerle →",
+                                [],
+                                {
+                                  id: x.id,
+                                  state: ["Sürüyor", "Bitti", "Yapılacak"][i],
+                                },
+                              )}
+                          </div>
+                        ))}
+                    </div>
+                  ))}
+                </div>
+                {entries
+                  .filter(
+                    (x) =>
+                      x.team === t.id &&
+                      ["log", "mentor", "support"].includes(x.kind),
+                  )
+                  .map((x) => (
+                    <p key={x.id}>
+                      {x.kind === "log" ? "Devlog" : "Mentor"} · {x.body.text}
+                    </p>
+                  ))}
+              </article>
+            ))}
+          {(org || ev.roles.includes("Mentor")) &&
+            list("mentor").map((x) => (
+              <article key={x.id}>
+                <p>
+                  {x.name} · {x.body.text}
+                </p>
+                {form("support", "Mentor yanıtı gönder", ["text"], {
+                  id: x.id,
+                })}
+              </article>
+            ))}
+          {!team && !org && !ev.roles.includes("Mentor") && (
+            <p>Takım ataması bekleniyor.</p>
+          )}
+          {list("creative").map((x) => (
+            <p key={x.id}>
+              {x.name} · {safe(x.body.answers)}
+            </p>
+          ))}
+        </>
+      );
+    if (tab === "Belgeler")
+      return (
+        <>
+          {org && active && form("issue", "Sertifika oluştur", [sel])}
+          {!d.certs.length && <p>Henüz belge yok.</p>}
+          {d.certs.map((x) => (
+            <article key={x.id}>
+              {x.details.name}
+              <p>{x.id}</p>
+              {x.revoked ? (
+                "İptal edildi"
+              ) : (
+                <>
+                  <a href={"/api/pdf?id=" + x.id}>PDF indir</a>
+                  {org && form("revoke", "İptal et", [], { id: x.id })}
+                </>
+              )}
+            </article>
+          ))}
+        </>
+      );
+    if (tab === "Hakedişler" && staff)
+      return (
+        <>
+          <h3>Toplam {money(fee)}</h3>
+          {org &&
+            active &&
+            d.lessons.map((l) => (
+              <article key={l.id}>
+                {l.title} · {l.minutes} dk
+                {d.rates
+                  .filter((p) => p.lesson === l.id)
+                  .map((p) => (
+                    <p key={p.uid}>
+                      {p.name} · {p.hourly} ₺/sa
+                    </p>
+                  ))}
+                {form(
+                  "tariff",
+                  "Tarife kaydet",
+                  [
+                    [
+                      "uid",
+                      d.roles
+                        .filter((p) => [l.teacher, l.helper].includes(p.uid))
+                        .map((p) => p.uid + "|" + p.name),
+                    ],
+                    "rate",
+                  ],
+                  { lesson: l.id },
+                )}
+                {form(
+                  "pay",
+                  "Süre ve tutarı onayla",
+                  [
+                    [
+                      "uid",
+                      d.roles
+                        .filter((p) => [l.teacher, l.helper].includes(p.uid))
+                        .map((p) => p.uid + "|" + p.name),
+                    ],
+                    "minutes",
+                    "rate?",
+                    "note?",
+                  ],
+                  { lesson: l.id },
+                  { minutes: l.minutes },
+                )}
+              </article>
+            ))}
+          {!org &&
+            d.rates.map((r) => (
+              <p key={r.lesson}>
+                {d.lessons.find((l) => l.id === r.lesson)?.title} · {r.hourly}{" "}
+                ₺/sa
+              </p>
+            ))}
+          {d.payments.map((p) => (
+            <div className="line" key={p.id}>
+              {p.name} · {p.minutes} dk × {p.rate} ₺/sa · {money(+p.amount)}{" "}
+              {p.note}{" "}
+              {p.paid
+                ? "Ödendi"
+                : org && active
+                  ? form("paid", "Ödendi işaretle", [], { id: p.id })
+                  : "Bekliyor"}
+            </div>
+          ))}
+        </>
+      );
+    if (tab === "Hesaplar" && u.admin)
+      return (
+        <>
+          {find}
+          {d.users.filter(matches).map((x) => (
+            <div className="line" key={x.id}>
+              {x.name} · {x.email}
+              {x.id !== u.id &&
+                form("access", x.disabled ? "Etkinleştir" : "Pasifleştir", [], {
+                  uid: x.id,
+                })}
+            </div>
+          ))}
+        </>
+      );
+    if (!org) return <p>Bu alan için yetki gerekiyor.</p>;
+    if (tab === "Etkinlik yönetimi")
+      return (
+        <>
+          {active &&
+            section(
+              "Etkinlik ve tema ayarları",
+              form("edit", "Değişiklikleri kaydet", evFields, {}, evDefaults),
+            )}
+          {section(
+            "Yeni etkinlik",
+            form(
+              "create",
+              "Oluştur",
+              evFields,
+              {},
+              { ...evDefaults, title: "", status: "Taslak" },
+            ),
+          )}
+          {section(
+            "Etkinliği kopyala",
+            form("copy", "Taslağa kopyala", ["title"]),
+          )}
+          {nav("Etkinlik", "Ön izleme")}
+          {active && (
+            <>
+              {section(
+                "Rol ata",
+                form("role", "Ata", ["email", ["role", roles]]),
+              )}
+              {section(
+                "Duyuru ve hatırlatma",
+                form("announce", "Planla", [
+                  "text",
+                  ["role", ["Tümü", "Katılıyor", "Davet", "Yedek", ...roles]],
+                  "due?",
+                ]),
+              )}
+            </>
+          )}
+          {d.roles.map((x) => (
+            <p key={x.uid + x.role}>
+              {x.name} · {x.role}
+            </p>
+          ))}
+        </>
+      );
+    if (tab === "Adaylar")
+      return (
+        <>
+          {stats}
+          <div className="row tabs">
+            {["İncelemede", "Davet", "Katılıyor", "Yedek", "Ret"].map((s) => (
+              <button
+                key={s}
+                onClick={() => search(filter === s ? "" : s)}
+                className="small"
+              >
+                {s} · {apps.filter((x) => x.state === s).length}
+              </button>
+            ))}
+          </div>
+          {find}
+          {apps.filter(matches).map((x) => (
+            <div key={x.uid}>
+              {section(
+                x.name + " · " + x.state + " · " + (x.score || "—"),
+                <>
+                  <p>
+                    {x.email} ·{" "}
+                    {x.info.academic ? "Akademik adres" : "Manuel kontrol"} ·{" "}
+                    {x.rejected} eski ret · %{attendance(x.uid)} devam
+                  </p>
+                  <p>
+                    {x.info.school} · {x.info.department} · {x.info.student} ·{" "}
+                    {x.info.skill}
+                  </p>
+                  <p>{safe(x.info.answers)}</p>
+                  <div className="row">
+                    {x.info.github && <a href={x.info.github}>GitHub</a>}
+                    {x.info.portfolio && (
+                      <a href={x.info.portfolio}>Portfolyo</a>
+                    )}
+                    {x.transcript && (
+                      <a href={"/api/file?id=" + x.transcript}>Transkript</a>
+                    )}
+                  </div>
+                  {active && (
+                    <>
+                      {x.verified ? (
+                        <p>Doğrulandı</p>
+                      ) : (
+                        form("verify", "Öğrenciliği doğrula", [], {
+                          uid: x.uid,
+                        })
+                      )}
+                      <p>{cfg.criteria}</p>
+                      {form("review", "Puanla", ["marks"], { uid: x.uid })}
+                      {x.state !== "Katılıyor" &&
+                        form(
+                          "decide",
+                          "Kararı ilet",
+                          [
+                            ["state", ["Davet", "Ret", "Yedek"]],
+                            "reason",
+                            "hours?",
+                          ],
+                          { uid: x.uid },
+                          { hours: "48" },
+                        )}
+                    </>
+                  )}
+                </>,
+              )}
+            </div>
+          ))}
+        </>
+      );
+    if (tab === "İşlem geçmişi")
+      return (
+        <>
+          {find}
+          {d.audit.filter(matches).map((x, i) => (
+            <article key={i}>
+              {dt(x.at, true)} · {x.name} · {x.action}
+              <p>{JSON.stringify(x.details)}</p>
+            </article>
+          ))}
+        </>
+      );
+    if (tab === "Organizasyon") {
+      const types: Dict = {
+        income: "Gelir",
+        expense: "Gider",
+        equipment: "Ekipman",
+        food: "İkram",
+        duty: "Görev",
+        sponsor: "Sponsor",
+        award: "Ödül",
+        report: "Şikâyet",
+      };
+      const sum = (k: string) =>
+        list(k).reduce((n, x) => n + Number(x.body.amount), 0);
+      return (
+        <>
+          <h3>
+            Bakiye{" "}
+            {money(
+              sum("income") +
+                list("sponsor")
+                  .filter((x) => x.body.category === "Nakdi")
+                  .reduce((n, x) => n + Number(x.body.amount), 0) -
+                sum("expense") -
+                sum("food") -
+                fee,
+            )}
+          </h3>
+          <p>Eğitim maliyeti {money(fee)}</p>
+          {active &&
+            Object.keys(types)
+              .slice(0, -1)
+              .map((k) => (
+                <div key={k}>
+                  {section(
+                    types[k],
+                    form(k, "Kaydet", [
+                      "text",
+                      k === "sponsor"
+                        ? ["category", ["Nakdi", "Ayni"]]
+                        : "category?",
+                      "amount?",
+                      ["team?", teamOpts],
+                    ]),
+                  )}
+                </div>
+              ))}
+          {find}
+          {entries
+            .filter((x) => types[x.kind] && matches(x))
+            .map((x) => (
+              <div key={x.id} className="line">
+                {types[x.kind]} · {x.body.text} {x.body.category}{" "}
+                {teams.find((t) => t.id === x.team)?.name}{" "}
+                {money(Number(x.body.amount || 0))}
+                {active &&
+                  x.kind === "report" &&
+                  form("hide", "Gönderiyi gizle", [], { id: x.parent })}
+              </div>
+            ))}
+          <h3>Etkinlik karşılaştırması</h3>
+          {all.map((v) => (
+            <a
+              key={v.id}
+              href={addr("Organizasyon", v.id)}
+              className="bar"
+              style={{
+                backgroundSize:
+                  Math.max(
+                    1,
+                    (100 * v.applicants) /
+                      Math.max(...all.map((x) => x.applicants), 1),
+                  ) + "% 100%",
+              }}
+            >
+              {v.title} · {v.applicants} başvuru · {v.participants} katılımcı
+            </a>
+          ))}
+          {form("csv", "CSV")}
+          {form("excel", "Excel")}
+          <a download="rapor.pdf" href="/api/report">
+            PDF
+          </a>
+        </>
+      );
+    }
+    return <p>Sayfa bulunamadı.</p>;
+  }
+  const inside = !!(logged && panel.includes(tab));
+  return (
+    <div
+      className={"site " + (light ? "light" : "")}
+      style={{ "--accent": cfg.color || "#bdff52" } as CSSProperties}
+    >
+      <header>
+        <div className="wrap top">
+          <a className="logo" href={addr("Ana sayfa")}>
+            <svg width="32" height="30" viewBox="0 0 16 15" fill="currentColor">
+              <path
+                d="M2 1h2v2H2zm10 0h2v2h-2zM4 3h8v2h2v2h2v6h-2v-3h-2v3H4v-3H2v3H0V7h2V5h2zm0 4v2h2V7zm6 0v2h2V7zM2 13h3v2H2zm9 0h3v2h-3z"
+                fillRule="evenodd"
+              />
+            </svg>
+            BAUN GameJam
+          </a>
+          <nav className={mobile ? "show" : ""}>
+            {["Ana sayfa", "Etkinlikler", "Oyunlar", "Arşiv", "Sertifika"].map(
+              (x) => nav(x, x, x === "Ana sayfa" ? "" : e),
+            )}
+          </nav>
+          <div className="row tools">
+            <button
+              aria-label="Temayı değiştir"
+              onClick={() => {
+                toggle(!light);
+                localStorage.theme = light ? "dark" : "light";
+              }}
+            >
+              {light ? <Moon /> : <Sun />}
+            </button>
+            {logged ? (
+              <>
+                <a aria-label="Bildirimler" href={addr("Bildirimler", e)}>
+                  <Bell />
+                </a>
+                <a className="primary" href={addr("Panelim", e)}>
+                  Panelim
+                </a>
+                <button
+                  aria-label="Çıkış"
+                  onClick={() =>
+                    api("logout", {})
+                      .then(() => (location.href = addr("Ana sayfa")))
+                      .catch((x) => fail(x.message))
+                  }
+                >
+                  <LogOut />
+                </button>
+              </>
+            ) : (
+              <a className="primary" href={addr("Giriş", e)}>
+                Giriş yap <ArrowUpRight />
+              </a>
+            )}
+            <button
+              aria-label="Menü"
+              className="hamb"
+              onClick={() => menu(!mobile)}
+            >
+              {mobile ? <X /> : <Menu />}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="wrap">
+        {(error || msg) && (
+          <div role="alert" className={"toast " + (error ? "bad" : "")}>
+            <Check />
+            {error || msg}
+          </div>
+        )}
+        {inside && (
+          <div className="crumb">
+            <select
+              aria-label="Etkinlik"
+              value={e}
+              onChange={(x) => navigate("Panelim", x.target.value)}
+            >
+              {all.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.title}
+                </option>
+              ))}
+            </select>
+            <ChevronRight />
+            {tab}
+          </div>
+        )}
+        <div className={inside ? "workspace" : ""}>
+          {inside && <aside>{panel.map((x) => nav(x))}</aside>}
+          <section>
+            {![
+              "Ana sayfa",
+              "Etkinlik",
+              "Etkinlikler",
+              "Arşiv",
+              "Giriş",
+              "Kayıt",
+              "Sertifika",
+              "Şifremi unuttum",
+              "Panelim",
+            ].includes(tab) && <h2>{tab}</h2>}
+            {!inside && ["Oyunlar", "Duvar", "Program"].includes(tab) && (
+              <div className="row tabs">
+                {all.map((v) => (
+                  <a
+                    key={v.id}
+                    className={e === v.id ? "selected" : ""}
+                    href={addr(tab, v.id)}
+                  >
+                    {v.title}
+                  </a>
+                ))}
+              </div>
+            )}
+            {page()}
+          </section>
+        </div>
+      </main>
+      <footer className="wrap">
+        BAUN GameJam {d.demo && " · Sentetik demo"}
+        <span>Balıkesir Üniversitesi</span>
+      </footer>
+    </div>
+  );
 }

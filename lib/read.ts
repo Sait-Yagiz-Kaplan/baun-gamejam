@@ -1,35 +1,158 @@
-import {Q,id,check,demo,json} from './core'
-export async function read(q:Q,u:Record<string,string>,eid:string|null){
- const uid=u.id||null
- const events=await q(`select e.*,array(select role from roles where e=e.id and uid=$1) roles,
+import { Q, id, check, demo, json } from "./core";
+export async function read(
+  q: Q,
+  u: Record<string, string>,
+  eid: string | null,
+) {
+  const uid = u.id || null;
+  const events = await q(
+    `select e.*,array(select role from roles where e=e.id and uid=$1) roles,
  (select count(*)::int from applications where e=e.id) applicants,
  (select count(*)::int from applications where e=e.id and state='Katılıyor') participants,
  (select count(*)::int from teams where e=e.id) teams,
  (select count(*)::int from games where e=e.id and public) games
- from events e where status<>'Taslak' or $2 or exists(select from roles where e=e.id and uid=$1 and role='Organizatör') order by starts desc`,uid,!!u.admin)
- for(const ev of events)if(ev.starts>new Date()&&!ev.roles.includes('Organizatör')&&!u.admin)delete ev.config.theme
- const ev=eid?events.find(x=>x.id===eid):events[0]
- const inbox=uid?await q('select id,body,seen,due from messages where uid=$1 and due<=now() and not private order by due desc limit 100',uid):[]
- const users=u.admin?await q('select id,email,name,disabled from users order by name'):[]
- if(!ev)return json({demo,events,users,inbox,u})
- const e=id(ev.id),org=!!u.admin||ev.roles.includes('Organizatör'),judge=ev.roles.includes('Jüri')
- const [me]=await q('select * from applications where e=$1 and uid=$2',e,uid)
- const member=me?.state==='Katılıyor',team=me?.team||null,staff=org||ev.roles.some((r:string)=>['Eğitmen','Yardımcı'].includes(r))
- const apps=org?await q(`select a.*,u.name,u.email,(select avg(score)::numeric(5,2) from reviews where e=a.e and applicant=a.uid) score,(select count(*) from applications where e<>a.e and uid=a.uid and state='Ret') rejected from applications a join users u on u.id=a.uid where a.e=$1 order by score desc nulls last,a.created`,e):[]
- const people=staff||member?await q("select a.uid,name,team from applications a join users on id=a.uid where e=$1 and state='Katılıyor' and ($2 or team=$3 or a.uid=$4)",e,staff,team,uid):[]
- const roles=await q('select role,name,uid from roles join users on users.id=uid where e=$1',e)
- const lessons=await q('select id,title,at,minutes,teacher,helper,case when $2 then material end material from lessons where e=$1 order by at',e,member||staff)
- const attendance=await q('select a.* from attendance a join lessons l on l.id=a.lesson where a.e=$1 and ($2 or a.uid=$3 or l.teacher=$3 or l.helper=$3)',e,org,uid)
- const payments=await q('select p.*,name from payments p join users on users.id=p.uid where e=$1 and ($2 or uid=$3)',e,org,uid)
- const teams=await q('select id,name,profile,case when $2 or id=$3 then repo end repo from teams where e=$1 order by name',e,org,team)
- const games=await q(`select g.*,t.name,(select mime='text/html' from files where id=g.asset) playable,(select count(*) from votes where game=g.id) votes,exists(select from votes where game=g.id and uid=$2) voted,
+ from events e where status<>'Taslak' or $2 or exists(select from roles where e=e.id and uid=$1 and role='Organizatör') order by starts desc`,
+    uid,
+    !!u.admin,
+  );
+  for (const ev of events)
+    if (ev.starts > new Date() && !ev.roles.includes("Organizatör") && !u.admin)
+      delete ev.config.theme;
+  const ev = eid ? events.find((x) => x.id === eid) : events[0];
+  const inbox = uid
+    ? await q(
+        "select id,body,seen,due from messages where uid=$1 and due<=now() and not private order by due desc limit 100",
+        uid,
+      )
+    : [];
+  const users = u.admin
+    ? await q("select id,email,name,disabled from users order by name")
+    : [];
+  if (!ev) return json({ demo, events, users, inbox, u });
+  const e = id(ev.id),
+    org = !!u.admin || ev.roles.includes("Organizatör"),
+    judge = ev.roles.includes("Jüri");
+  const [me] = await q(
+    "select * from applications where e=$1 and uid=$2",
+    e,
+    uid,
+  );
+  const member = me?.state === "Katılıyor",
+    team = me?.team || null,
+    staff =
+      org || ev.roles.some((r: string) => ["Eğitmen", "Yardımcı"].includes(r));
+  const apps = org
+    ? await q(
+        `select a.*,u.name,u.email,(select avg(score)::numeric(5,2) from reviews where e=a.e and applicant=a.uid) score,(select count(*) from applications where e<>a.e and uid=a.uid and state='Ret') rejected from applications a join users u on u.id=a.uid where a.e=$1 order by score desc nulls last,a.created`,
+        e,
+      )
+    : [];
+  const people =
+    staff || member
+      ? await q(
+          "select a.uid,name,team from applications a join users on id=a.uid where e=$1 and state='Katılıyor' and ($2 or team=$3 or a.uid=$4)",
+          e,
+          staff,
+          team,
+          uid,
+        )
+      : [];
+  const roles = await q(
+    "select role,name,uid from roles join users on users.id=uid where e=$1",
+    e,
+  );
+  const lessons = await q(
+    "select id,title,at,minutes,teacher,helper,case when $2 then material end material from lessons where e=$1 order by at",
+    e,
+    member || staff,
+  );
+  const attendance = await q(
+    "select a.* from attendance a join lessons l on l.id=a.lesson where a.e=$1 and ($2 or a.uid=$3 or l.teacher=$3 or l.helper=$3)",
+    e,
+    org,
+    uid,
+  );
+  const rates = await q(
+    "select r.*,name from rates r join users on users.id=r.uid where e=$1 and ($2 or uid=$3)",
+    e,
+    org,
+    uid,
+  );
+  const payments = await q(
+    "select p.*,name from payments p join users on users.id=p.uid where e=$1 and ($2 or uid=$3)",
+    e,
+    org,
+    uid,
+  );
+  const teams = await q(
+    "select id,name,profile,case when $2 or id=$3 then repo end repo from teams where e=$1 order by name",
+    e,
+    org,
+    team,
+  );
+  const games = await q(
+    `select g.*,t.name,(select mime='text/html' from files where id=g.asset) playable,(select count(*) from votes where game=g.id) votes,exists(select from votes where game=g.id and uid=$2) voted,
  case when $3 or now()>=ev.results then (select round(avg(score),2) from jury where game=g.id and approved) end score,
  case when $3 then (select count(*) from jury where game=g.id and approved) end done,
  (select approved from jury where game=g.id and uid=$2) approved,
  case when g.team=$4 and now()>=ev.results then (select string_agg(feedback,' • ') from jury where game=g.id and approved) end feedback
- from games g join teams t on t.id=g.team join events ev on ev.id=g.e where g.e=$1 and (public or g.team=$4 or $3 or ($5 and final)) order by score desc nulls last,created,id`,e,uid,org,team,judge)
- const entries=await q(`select x.*,name from entries x join users on users.id=x.uid where x.e=$1 and ($2 or (not x.hidden and (x.kind='sponsor' or (x.kind='award' and $7) or (x.kind in ('post','like','comment') and (x.body->>'visibility'='Herkes' or $3)) or (x.kind in ('question','answer') and ($3 or $4)) or (x.kind in ('task','log','mentor') and team=$5) or (x.kind in ('creative','excuse','rating','report') and uid=$6)))) order by created desc`,e,org,member,staff,team,uid,ev.results<=new Date())
- const certs=await q('select * from certificates where e=$1 and ($2 or uid=$3)',e,org,uid)
- const audit=org?await q('select action,at,name,details from audit left join users on users.id=uid where e=$1 order by at desc limit 100',e):[]
- return json({demo,player:process.env.GAME_ORIGIN||'http://localhost:3079',events,users,inbox,u,ev,org,staff,judge,member,me,apps,people,roles,lessons,attendance,payments,teams,games,entries,certs,audit})
+ from games g join teams t on t.id=g.team join events ev on ev.id=g.e where g.e=$1 and (public or g.team=$4 or $3 or ($5 and final)) order by score desc nulls last,created,id`,
+    e,
+    uid,
+    org,
+    team,
+    judge,
+  );
+  const entries = await q(
+    `select x.*,name from entries x join users on users.id=x.uid where x.e=$1 and ($2 or (not x.hidden and (x.kind='sponsor' or (x.kind='award' and $7) or (x.kind in ('post','like','comment') and (x.body->>'visibility'='Herkes' or $3)) or (x.kind in ('question','answer') and ($3 or $4)) or ((x.kind in ('task','log','mentor','support') and team=$5 or x.kind in ('mentor','support') and $8)) or (x.kind in ('creative','excuse','rating','report') and uid=$6)))) order by created desc`,
+    e,
+    org,
+    member,
+    staff,
+    team,
+    uid,
+    ev.results <= new Date(),
+    ev.roles.includes("Mentor"),
+  );
+  if (!org)
+    for (const row of entries)
+      if (row.kind === "sponsor") row.body = { text: row.body.text };
+  const certs = await q(
+    "select * from certificates where e=$1 and ($2 or uid=$3)",
+    e,
+    org,
+    uid,
+  );
+  const audit = org
+    ? await q(
+        "select action,at,name,details from audit left join users on users.id=uid where e=$1 order by at desc limit 100",
+        e,
+      )
+    : [];
+  return json({
+    demo,
+    player: process.env.GAME_ORIGIN || "http://localhost:3079",
+    events,
+    users,
+    inbox,
+    u,
+    ev,
+    org,
+    staff,
+    judge,
+    member,
+    me,
+    apps,
+    people,
+    roles,
+    lessons,
+    attendance,
+    rates,
+    payments,
+    teams,
+    games,
+    entries,
+    certs,
+    audit,
+  });
 }
