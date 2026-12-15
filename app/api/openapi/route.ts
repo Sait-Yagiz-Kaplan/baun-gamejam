@@ -8,6 +8,7 @@ const operations: Record<string, string> = {
   reset: "token password",
   profile: "name bio?",
   access: "uid",
+  unassign: "e uid role",
   disable: "",
   seen: "",
   create:

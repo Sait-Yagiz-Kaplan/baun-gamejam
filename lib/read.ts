@@ -9,6 +9,17 @@ export async function read(
     `select e.*,array(select role from roles where e=e.id and uid=$1) roles,
  (select count(*)::int from applications where e=e.id) applicants,
  (select count(*)::int from applications where e=e.id and state='Katılıyor') participants,
+ case when $2 or exists(select from roles where e=e.id and uid=$1 and role='Organizatör') then json_build_object(
+ 'rejected',(select count(*) from applications where e=e.id and state='Ret'),
+ 'invited',(select count(*) from applications where e=e.id and state='Davet'),
+ 'reserve',(select count(*) from applications where e=e.id and state='Yedek'),
+ 'minutes',(select coalesce(sum(minutes),0) from lessons where e=e.id),
+ 'fees',(select coalesce(sum(amount),0) from payments where e=e.id),
+ 'income',(select coalesce(sum((body->>'amount')::numeric),0) from entries where e=e.id and (kind='income' or (kind='sponsor' and body->>'category'='Nakdi'))),
+ 'outlay',(select coalesce(sum((body->>'amount')::numeric),0) from entries where e=e.id and kind in ('food','expense')),
+ 'scored',(select count(*) from jury where e=e.id and approved),
+ 'expected',(select count(*) from roles where e=e.id and role='Jüri')*(select count(*) from games where e=e.id and final)
+ ) end metrics,
  (select count(*)::int from teams where e=e.id) teams,
  (select count(*)::int from games where e=e.id and public) games
  from events e where status<>'Taslak' or $2 or exists(select from roles where e=e.id and uid=$1 and role='Organizatör') order by starts desc`,
@@ -67,7 +78,7 @@ export async function read(
     member || staff,
   );
   const attendance = await q(
-    "select a.* from attendance a join lessons l on l.id=a.lesson where a.e=$1 and ($2 or a.uid=$3 or l.teacher=$3 or l.helper=$3)",
+    "select a.* from attendance a join lessons l on l.id=a.lesson where a.e=$1 and ($2 or a.uid=$3 or (l.teacher=$3 and exists(select 1 from roles where e=a.e and uid=$3 and role='Eğitmen')) or (l.helper=$3 and exists(select 1 from roles where e=a.e and uid=$3 and role='Yardımcı')))",
     e,
     org,
     uid,
@@ -94,6 +105,8 @@ export async function read(
     `select g.*,t.name,(select mime='text/html' from files where id=g.asset) playable,(select count(*) from votes where game=g.id) votes,exists(select from votes where game=g.id and uid=$2) voted,
  case when $3 or now()>=ev.results then (select round(avg(score),2) from jury where game=g.id and approved) end score,
  case when $3 then (select count(*) from jury where game=g.id and approved) end done,
+ (select marks from jury where game=g.id and uid=$2) mymarks,
+ (select feedback from jury where game=g.id and uid=$2) myfeedback,
  (select approved from jury where game=g.id and uid=$2) approved,
  case when g.team=$4 and now()>=ev.results then (select string_agg(feedback,' • ') from jury where game=g.id and approved) end feedback
  from games g join teams t on t.id=g.team join events ev on ev.id=g.e where g.e=$1 and (public or g.team=$4 or $3 or ($5 and final)) order by score desc nulls last,created,id`,

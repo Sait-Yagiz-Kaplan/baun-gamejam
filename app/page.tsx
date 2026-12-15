@@ -42,6 +42,7 @@ type EventInfo = {
   applicants: number;
   teams: number;
   games: number;
+  metrics?: Record<string, number>;
   config: Dict;
   roles: string[];
 };
@@ -342,6 +343,7 @@ export default function Page() {
       [
         "disable",
         "access",
+        "unassign",
         "decide",
         "final",
         "publish",
@@ -375,13 +377,39 @@ export default function Page() {
       }
       if (a === "excel" || a === "csv") {
         const rows = [
-          ["Etkinlik", "Başvuru", "Katılım", "Takım", "Oyun"],
+          [
+            "Etkinlik",
+            "Başvuru",
+            "Katılım",
+            "Takım",
+            "Oyun",
+            "Ret",
+            "Davet",
+            "Yedek",
+            "Eğitim (dk)",
+            "Hakediş (TL)",
+            "Gelir (TL)",
+            "Diğer gider (TL)",
+            "Onaylı puan",
+            "Beklenen puan",
+          ],
           ...all.map((v) => [
             v.title,
             v.applicants,
             v.participants,
             v.teams,
             v.games,
+            ...[
+              "rejected",
+              "invited",
+              "reserve",
+              "minutes",
+              "fees",
+              "income",
+              "outlay",
+              "scored",
+              "expected",
+            ].map((k) => v.metrics?.[k] ?? ""),
           ]),
         ];
         const blob =
@@ -891,7 +919,9 @@ export default function Page() {
                 </p>
               )}
               {active &&
-                (org || [l.teacher, l.helper].includes(u.id)) &&
+                (org ||
+                  (l.teacher === u.id && ev.roles.includes("Eğitmen")) ||
+                  (l.helper === u.id && ev.roles.includes("Yardımcı"))) &&
                 section(
                   "Yoklama ve eğitmen işlemleri",
                   <>
@@ -1046,6 +1076,7 @@ export default function Page() {
                     "Kaydet",
                     ["marks", "feedback", ["approved", ["Taslak", "Onay"]]],
                     { id: x.id },
+                    { marks: safe(x.mymarks), feedback: x.myfeedback || "" },
                   )}
                 </>
               )}
@@ -1472,9 +1503,15 @@ export default function Page() {
             </>
           )}
           {d.roles.map((x) => (
-            <p key={x.uid + x.role}>
+            <div className="line" key={x.uid + x.role}>
               {x.name} · {x.role}
-            </p>
+              {active &&
+                x.uid !== u.id &&
+                form("unassign", "Rolü kaldır", [], {
+                  uid: x.uid,
+                  role: x.role,
+                })}
+            </div>
           ))}
         </>
       );
@@ -1620,6 +1657,24 @@ export default function Page() {
                   form("hide", "Gönderiyi gizle", [], { id: x.parent })}
               </div>
             ))}
+          {ev.metrics && (
+            <>
+              <h3>Eğitim ve jüri</h3>
+              <div className="line">
+                Planlanan eğitim <strong>{ev.metrics.minutes} dakika</strong>
+              </div>
+              <div className="line">
+                Jüri onayları{" "}
+                <progress
+                  value={ev.metrics.scored}
+                  max={ev.metrics.expected || 1}
+                />
+                <strong>
+                  {ev.metrics.scored} / {ev.metrics.expected}
+                </strong>
+              </div>
+            </>
+          )}
           <h3>Etkinlik karşılaştırması</h3>
           {all.map((v) => (
             <a

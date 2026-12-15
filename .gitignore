@@ -9,3 +9,7 @@ test-results/
 .local/
 next-env.d.ts
 public/*.svg
+*.dump
+*.eml
+*.pem
+*.key

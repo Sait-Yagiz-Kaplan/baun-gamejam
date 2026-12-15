@@ -194,6 +194,18 @@ export async function mutate(
       }
       break;
     }
+    case "unassign": {
+      check(org && uid !== b.uid);
+      await one(
+        "delete from roles where e=$1 and uid=$2 and role=$3 returning role",
+        e,
+        id(b.uid),
+        str(b.role),
+      );
+      detail.role = b.role;
+      await notify(b.uid, "Kaldırılan rol · " + b.role);
+      break;
+    }
     case "role": {
       check(
         org &&
@@ -357,7 +369,11 @@ export async function mutate(
         );
         break;
       }
-      check(org || [l.teacher, l.helper].includes(uid));
+      check(
+        org ||
+          (l.teacher === uid && roles.includes("Eğitmen")) ||
+          (l.helper === uid && roles.includes("Yardımcı")),
+      );
       if (a === "qr") {
         const code = token();
         await q(
@@ -649,7 +665,11 @@ export async function mutate(
     case "excuse": {
       const l = await lesson();
       check(
-        a === "answer" ? org || [l.teacher, l.helper].includes(uid) : member,
+        a === "answer"
+          ? org ||
+              (l.teacher === uid && roles.includes("Eğitmen")) ||
+              (l.helper === uid && roles.includes("Yardımcı"))
+          : member,
       );
       await entry({
         lesson: l.title,

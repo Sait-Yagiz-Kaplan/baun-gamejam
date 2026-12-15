@@ -13,6 +13,17 @@ test("Organizatör taslağı, kopya, dağılım ve arşiv", async ({ request }) 
   const state = async (e = "") =>
     (await request.get("/api/state" + (e ? "?e=" + e : ""))).json();
   const main = (await state()).ev;
+  await call("role", {
+    e: main.id,
+    email: "aday@example.test",
+    role: "Mentor",
+  });
+  const mentor = (await state()).roles.find(
+    (x: { role: string }) => x.role === "Mentor",
+  );
+  await call("unassign", { e: main.id, uid: mentor.uid, role: "Mentor" });
+  expect((await state()).roles).not.toContainEqual(mentor);
+  expect(main.metrics.minutes).toBe(90);
   const preview = await call("preview", { e: main.id, size: "3" });
   const p = preview.preview[0];
   await call("allocate", { e: main.id, size: "3", [p.uid]: String(p.team) });
