@@ -1,0 +1,169 @@
+import {Q,Input,check,id,num,str,url,stamp,json,Problem} from './core'
+import {weighted,distribute,digest,token} from '../packages/domain/index.mjs'
+import QRCode from 'qrcode'
+export const criteria=(s:string)=>str(s).split(',').map(x=>num(x.split(':')[1],100))
+export async function mutate(q:Q,u:Record<string,string>,a:string,b:Input){
+ const uid=u.id
+ check(uid)
+ const ok=json({ok:true})
+ if(a==='seen'){await q('update messages set seen=true where uid=$1 and due<=now() and not private',uid);return ok}
+ if(a==='access'){
+ check(u.admin)
+ await q('update users set disabled=not disabled where id=$1 and not admin',id(b.uid))
+ await q('delete from tickets where uid=$1',b.uid)
+ await q("insert into audit(uid,action,details) values($1,'access',$2)",uid,{target:b.uid})
+ return ok
+ }
+ const e=id(b.e)
+ const [ev]=await q('select *,now() as clock from events where id=$1 for update',e)
+ check(ev)
+ const roles=(await q('select role from roles where e=$1 and uid=$2',e,uid)).map(x=>x.role)
+ const org=!!u.admin||roles.includes('Organizatör'),live=ev.status==='Yayında',now=ev.clock,c=ev.config
+ check(live||org||ev.status==='Arşiv'&&a==='revoke')
+ const [me]=await q('select * from applications where e=$1 and uid=$2',e,uid)
+ const member=me?.state==='Katılıyor',team=me?.team
+ const one=async(s:string,...p:unknown[])=>{const [row]=await q(s,...p);check(row,'Kayıt bulunamadı veya durum değişti.',409);return row}
+ const notify=(who:string,body:string)=>q('insert into messages(e,uid,body) values($1,$2,$3)',e,who,ev.title+' · '+body)
+ const all=(body:string)=>q("insert into messages(e,uid,body) select e,uid,$2 from applications where e=$1 and state='Katılıyor'",e,ev.title+' · '+body)
+ const peer=async()=>one("select * from applications where e=$1 and uid=$2 and state='Katılıyor'",e,id(b.uid))
+ const lesson=async()=>one('select * from lessons where e=$1 and id=$2',e,id(b.lesson))
+ const marks=(rubric:string)=>{
+ const values=b.marks?.split(',').map(v=>num(str(v),100,0))||[]
+ const score=weighted(criteria(rubric),values)
+ check(score!==null,'Her ölçüt için 0–100 arasında bir puan girin.',400)
+ return [JSON.stringify(values),score]}
+ const entry=async(body:object,t:string|null=null,parent:string|null=null)=>one('insert into entries(e,uid,team,kind,body,parent) values($1,$2,$3,$4,$5,$6) returning id',e,uid,t,a,body,parent)
+ const detail:Record<string,unknown>={target:b.uid||b.id||b.lesson}
+ if(ev.status==='Arşiv')check(['copy','revoke'].includes(a)&&org)
+ switch(a){
+ case 'copy':case 'create':case 'edit':{
+ check(org)
+ if(a==='copy'){
+ const item=await one("insert into events(title,status,seats,opens,closes,starts,ends,results,config) select $2,'Taslak',seats,opens+interval '1 year',closes+interval '1 year',starts+interval '1 year',ends+interval '1 year',results+interval '1 year',config from events where id=$1 returning id",e,str(b.title,80))
+ await q("insert into roles values($1,$2,'Organizatör')",item.id,uid);break}
+ check(/^#[0-9a-f]{6}$/i.test(b.color))
+ criteria(b.criteria);criteria(b.rubric)
+ const cfg={description:str(b.description),place:str(b.place),theme:str(b.theme),color:b.color,questions:str(b.questions),criteria:b.criteria,rubric:b.rubric,creative:str(b.creative),threshold:num(b.threshold,100,0),certificate:str(b.certificate)}
+ const args=[str(b.title,80),b.status,num(b.seats,5000),...[b.opens,b.closes,b.starts,b.ends,b.results].map(stamp),cfg]
+ if(a==='edit'){
+ const [counts]=await q("select count(*) filter(where state in ('Davet','Katılıyor'))::int n,count(*)::int total from applications where e=$1",e)
+ check(counts.n<=Number(b.seats)&&(!counts.total||c.questions===cfg.questions&&c.criteria===cfg.criteria),'Mevcut başvurularla çelişen değişiklik.',409)
+ if(c.rubric!==cfg.rubric)check(!(await q('select 1 from jury where e=$1 limit 1',e)).length)
+ detail.before=ev
+ await q('update events set title=$1,status=$2,seats=$3,opens=$4,closes=$5,starts=$6,ends=$7,results=$8,config=$9 where id=$10',...args,e)
+ if(+ev.ends!==+stamp(b.ends))await all('Teslim tarihi değişti.')
+ }else{
+ const item=await one('insert into events(title,status,seats,opens,closes,starts,ends,results,config) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id',...args)
+ await q("insert into roles values($1,$2,'Organizatör')",item.id,uid)}
+ break}
+ case 'role':{
+ check(org&&['Organizatör','Jüri','Eğitmen','Yardımcı','Mentor'].includes(b.role))
+ const person=await one('select id from users where email=lower($1) and active and not disabled',str(b.email))
+ if(b.role==='Jüri')check(!(await q('select 1 from applications where e=$1 and uid=$2',e,person.id)).length)
+ await q('insert into roles values($1,$2,$3)',e,person.id,b.role);detail.target=person.id;break}
+ case 'apply':{
+ check(live&&now>=ev.opens&&now<ev.closes&&!roles.includes('Jüri'),'Başvuru alınmıyor.',409)
+ const info={school:str(b.school),department:str(b.department),student:str(b.student,40),skill:str(b.skill),github:url(b.github),portfolio:url(b.portfolio),answers:String(c.questions).split(',').map((_,i)=>str(b['q'+i],1500)),academic:/\.edu(\.tr)?$/i.test(u.email)}
+ if(b.file)await one("select 1 from files where e=$1 and uid=$2 and id=$3 and mime='application/pdf'",e,uid,id(b.file))
+ await q('insert into applications(e,uid,info,transcript) values($1,$2,$3,$4)',e,uid,info,b.file||null);await notify(uid,'Başvurunuz alındı.');break}
+ case 'verify':check(org);await one('update applications set verified=true where e=$1 and uid=$2 returning uid',e,id(b.uid));break
+ case 'review':check(org&&uid!==b.uid);await q('insert into reviews values($1,$2,$3,$4,$5) on conflict(e,applicant,uid) do update set marks=excluded.marks,score=excluded.score',e,id(b.uid),uid,...marks(c.criteria));break
+ case 'decide':{
+ check(org&&uid!==b.uid&&['Davet','Yedek','Ret'].includes(b.state))
+ await one("update applications set state=$3,reason=$4,deadline=case when $3='Davet' then now()+$5*interval '1 hour' end where e=$1 and uid=$2 and state<>'Katılıyor' and (verified or $3<>'Davet') returning uid",e,id(b.uid),b.state,str(b.reason),num(b.hours||'48',720))
+ await notify(b.uid,b.state+' · '+b.reason+(b.state==='Davet'?' • '+(b.hours||48)+' saat içinde onaylayın.':''));detail.state=b.state;break}
+ case 'accept':await one("update applications set state='Katılıyor' where e=$1 and uid=$2 and state='Davet' and deadline>now() returning uid",e,uid);break
+ case 'lesson':case 'reschedule':{
+ check(org)
+ if(a==='reschedule'){detail.before=await lesson();delete (detail.before as {qr?:string}).qr;await q('update lessons set at=$1,qr=null where id=$2',stamp(b.at),b.lesson)}
+ else{
+ const valid=async(person:string,role:string)=>one('select 1 from roles where e=$1 and uid=$2 and role=$3',e,id(person),role)
+ await valid(b.teacher,'Eğitmen');if(b.helper)await valid(b.helper,'Yardımcı')
+ await q('insert into lessons(e,title,at,minutes,teacher,helper,material) values($1,$2,$3,$4,$5,$6,$7)',e,str(b.title),stamp(b.at),num(b.minutes,1440),b.teacher,b.helper||null,url(b.material))}
+ await all('Eğitim programı güncellendi.');break}
+ case 'qr':case 'attend':case 'scan':{
+ const l=await lesson()
+ if(a==='scan'){
+ check(member&&l.qr===digest(str(b.code))&&l.until_at>now,'Kod geçersiz veya süresi dolmuş.',403)
+ await q('insert into attendance values($1,$2,$3,$4)',e,l.id,uid,+now-+l.at>900000?'Geç':'Katıldı');break}
+ check(org||[l.teacher,l.helper].includes(uid))
+ if(a==='qr'){
+ const code=token()
+ await q("update lessons set qr=$1,until_at=now()+interval '2 minute' where id=$2",digest(code),l.id)
+ const link=process.env.APP_ORIGIN+'/?e='+e+'#scan='+l.id+'.'+code
+ return json({qr:await QRCode.toDataURL(link),link})}
+ await peer();check(['Katıldı','Geç','Mazeretli','Yok'].includes(b.state))
+ detail.before=(await q('select state from attendance where lesson=$1 and uid=$2',l.id,b.uid))[0];detail.state=b.state;detail.lesson=l.id
+ await q('insert into attendance values($1,$2,$3,$4) on conflict(e,lesson,uid) do update set state=excluded.state',e,l.id,b.uid,b.state)
+ if(b.state==='Yok')await notify(b.uid,l.title+' için devamsızlık kaydı girildi.');break}
+ case 'pay':{
+ check(org);const l=await lesson();check([l.teacher,l.helper].includes(id(b.uid)))
+ const note=b.note?str(b.note):''
+ if(note)await one("select 1 from payments where lesson=$1 and uid=$2 and note=''",l.id,b.uid)
+ await q('insert into payments(e,lesson,uid,rate,minutes,note) values($1,$2,$3,$4,$5,$6)',e,l.id,b.uid,num(b.rate),num(b.minutes,1440,note?-1440:1),note);break}
+ case 'paid':check(org);await one('update payments set paid=true where e=$1 and id=$2 returning id',e,id(b.id));break
+ case 'preview':case 'allocate':{
+ check(org)
+ const people=await q("select uid,name,info->>'skill' skill from applications join users on id=uid where e=$1 and state='Katılıyor' and team is null order by uid",e)
+ check(people.length,'Dağıtılacak katılımcı yok.',409)
+ const size=num(b.size,20)
+ if(a==='preview')return json({preview:distribute(people.map(x=>x.skill),size).map(({i,team})=>({...people[i],team}))})
+ const map=new Map<number,string>()
+ check(people.every(p=>b[p.uid]))
+ for(const p of people){
+ const n=num(b[p.uid],people.length)
+ if(!map.has(n))map.set(n,(await one('insert into teams(e,name) values($1,$2) returning id',e,str(b.prefix||'Takım')+' '+n)).id)
+ await q('update applications set team=$1 where uid=$2 and e=$3',map.get(n),p.uid,e)
+ detail[p.uid]=n}
+ await all('Takım dağılımı tamamlandı.');break}
+ case 'move':check(org);await peer();await q('update applications set team=$1 where e=$2 and uid=$3',id(b.team),e,b.uid);detail.team=b.team;break
+ case 'team':check(member&&team);await q('update teams set profile=$1,repo=$2,name=$3 where id=$4',str(b.text),url(b.repo),str(b.name),team);break
+ case 'task':case 'log':case 'mentor':check(member&&team);await entry({text:str(b.text),state:'Yapılacak'},team);break
+ case 'progress':check(team&&member&&['Yapılacak','Sürüyor','Bitti'].includes(b.state));await one("update entries set body=body||$1 where id=$2 and team=$3 and kind='task' returning id",{state:b.state},id(b.id),team);break
+ case 'creative':check(member);await entry({answers:String(c.creative).split(',').map((_,i)=>str(b['q'+i]))});break
+ case 'submit':{
+ check(member&&team&&now>=ev.starts&&now<ev.ends,'Teslim aralığı dışında veya takım bulunamadı.',409)
+ const info={title:str(b.title),text:str(b.text,2000),engine:str(b.engine),tech:str(b.tech),repo:url(str(b.repo)),video:url(b.video),cover:url(b.cover),screens:url(b.screens)}
+ if(b.file)await one("select 1 from files where id=$1 and e=$2 and uid=$3 and mime='application/zip'",id(b.file),e,uid)
+ await q('insert into games(e,team,uid,info,asset,version) select $1,$2,$3,$4,$5,count(*)+1 from games where team=$2',e,team,uid,info,b.file||null);break}
+ case 'final':case 'publish':{
+ check(org)
+ if(a==='final')await one('update games set final=true where e=$1 and id=$2 returning id',e,id(b.id))
+ else await one('update games set public=true where e=$1 and id=$2 and final returning id',e,id(b.id))
+ break}
+ case 'judge':{
+ check(roles.includes('Jüri')&&now<ev.results)
+ await one('select id from games where e=$1 and id=$2 and final and team is distinct from $3 and uid<>$4',e,id(b.id),team||null,uid)
+ await q('insert into jury values($1,$2,$3,$4,$5,$6,$7) on conflict(e,game,uid) do update set marks=excluded.marks,score=excluded.score,feedback=excluded.feedback,approved=excluded.approved',e,b.id,uid,...marks(c.rubric),str(b.feedback),b.approved==='Onay');break}
+ case 'vote':check(now<ev.results);await one('select 1 from games where id=$1 and e=$2 and public',id(b.id),e);await q('insert into votes values($1,$2,$3)',e,b.id,uid);break
+case 'announce':{
+ check(org)
+ await q(`insert into messages(uid,e,body,due) select distinct uid,$1,$2,$3 from (select uid,role from roles where e=$1 union select uid,state from applications where e=$1) r where $4='Tümü' or role=$4`,e,ev.title+' · '+str(b.text),b.due?stamp(b.due):now,str(b.role));break}
+ case 'question':case 'answer':case 'rating':case 'excuse':{
+ const l=await lesson()
+ check(a==='answer'?org||[l.teacher,l.helper].includes(uid):member)
+ await entry({lesson:l.title,text:str(b.text),rating:a==='rating'?num(b.rating,5):null});break}
+ case 'post':{
+ check(org||member)
+ if(b.file)await one("select 1 from files where id=$1 and e=$2 and uid=$3 and mime like 'image/%'",id(b.file),e,uid)
+ await entry({text:str(b.text),album:b.album,tags:b.tags,video:url(b.video),file:b.file,visibility:b.visibility==='Herkes'?'Herkes':'Katılımcılar'});break}
+ case 'like':case 'comment':case 'report':{
+ const p=await one("select * from entries where e=$1 and id=$2 and kind='post' and not hidden",e,id(b.id))
+ check(member||org||p.body.visibility==='Herkes')
+ await entry({text:a==='like'?'':str(b.text),visibility:p.body.visibility},null,p.id);break}
+ case 'hide':check(org);await one("update entries set hidden=true where e=$1 and (id=$2 or parent=$2) and kind in ('post','comment','like') returning id",e,id(b.id));break
+ case 'sponsor':case 'income':case 'expense':case 'equipment':case 'food':case 'duty':case 'award':{
+ check(org);await entry({text:str(b.text),category:b.category,amount:num(b.amount||'0',100000000,0)},b.team?id(b.team):null);break}
+ case 'issue':{
+ check(org);await peer()
+ const [v]=await q("select count(*) as total,count(*) filter(where state in ('Katıldı','Geç','Mazeretli')) as valid from lessons l left join attendance a on lesson=l.id and uid=$1 where l.e=$2 and l.at<=now()",b.uid,e)
+ check(+v.total>0&&100*v.valid/v.total>=c.threshold,'Devam koşulu sağlanmadı.',409)
+ const person=await one('select name from users where id=$1',b.uid)
+ await q('insert into certificates(e,uid,details) values($1,$2,$3)',e,b.uid,{name:person.name,title:c.certificate,event:ev.title})
+ await notify(b.uid,'Sertifikanız hazır.');break}
+ case 'revoke':check(org);await one('update certificates set revoked=true where e=$1 and id=$2 returning id',e,id(b.id));break
+ default:throw new Problem('Bilinmeyen işlem.',404)
+ }
+ await q('insert into audit(uid,e,action,details) values($1,$2,$3,$4)',uid,e,a,detail)
+ return ok
+}

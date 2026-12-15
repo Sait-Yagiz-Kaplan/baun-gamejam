@@ -1,0 +1,43 @@
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {writeFile,unlink} from 'node:fs/promises'
+import {randomUUID} from 'node:crypto'
+import {S3Client,PutObjectCommand,GetObjectCommand} from '@aws-sdk/client-s3'
+import PDFDocument from 'pdfkit'
+import {NextRequest} from 'next/server'
+import {env,Q,check,id,json,Problem} from './core'
+const s3=env.BUCKET?new S3Client({region:env.AWS_REGION||'us-east-1',endpoint:env.S3_ENDPOINT,forcePathStyle:true}):null
+export async function upload(q:Q,u:Record<string,string>,r:NextRequest){
+ const e=id(r.nextUrl.searchParams.get('e'))
+ check(u.id&&(await q("select 1 from events where id=$1 and status='Yayında'",e)).length)
+ const size=Number(r.headers.get('content-length'))
+ check(size>0&&size<=15*1024*1024,'Dosya en fazla 15 MB olabilir.',413)
+ const data=Buffer.from(await r.arrayBuffer()),key=randomUUID(),file=join(tmpdir(),key)
+ const mime=Object.entries({'255044462d':'application/pdf','504b0304':'application/zip','89504e470d0a1a0a':'image/png','ffd8ff':'image/jpeg'}).find(([s])=>data.subarray(0,8).toString('hex').startsWith(s))?.[1]
+ check(data.length===size&&mime&&mime===r.headers.get('content-type'),'Desteklenmeyen dosya içeriği.',415)
+ await writeFile(file,data,{flag:'wx',mode:0o600})
+ try{
+ const win=process.platform==='win32'
+ await promisify(execFile)(win?'C:/Program Files/Windows Defender/MpCmdRun.exe':'clamdscan',win?['-Scan','-ScanType','3','-File',file,'-DisableRemediation']:['--stream',file],{timeout:45000})
+ }catch{throw new Problem('Tarama başarısız. Dosya kabul edilmedi.',422)}
+ finally{await unlink(file).catch(()=>{})}
+ if(s3)await s3.send(new PutObjectCommand({Bucket:env.BUCKET,Key:key,Body:data}))
+ await q('insert into files values($1,$2,$3,$4,$5)',key,e,u.id,mime,s3?null:data)
+ return json({id:key})
+}
+export async function download(q:Q,u:Record<string,string>,key:string){
+ const [f]=await q(`select f.* from files f where id=$1 and (uid=$2 or $3 or exists(select from roles where e=f.e and uid=$2 and role='Organizatör') or exists(select from games g where asset=f.id and (public or (final and exists(select from roles where e=g.e and uid=$2 and role='Jüri')) or exists(select from applications where e=g.e and uid=$2 and team=g.team))) or exists(select from entries x where x.e=f.e and x.kind='post' and not hidden and x.body->>'file'=f.id::text and x.uid=f.uid and (x.body->>'visibility'='Herkes' or exists(select from applications where e=x.e and uid=$2 and state='Katılıyor'))))`,key,u.id||null,!!u.admin)
+ check(f)
+ const bytes=f.data||(await s3?.send(new GetObjectCommand({Bucket:env.BUCKET,Key:key})))?.Body
+ return new Response(f.data||await bytes.transformToByteArray(),{headers:{'Content-Type':f.mime,'Content-Disposition':f.mime.startsWith('image/')?'inline':'attachment; filename="BAUN-GameJam.'+f.mime.split('/')[1]+'"','Cache-Control':'private, no-store','Content-Security-Policy':"default-src 'none'; sandbox"}})
+}
+export async function document(title:string,lines:string[]){
+ const pdf=new PDFDocument({size:'A4',layout:'landscape',font:env.FONT_PATH||(process.platform==='win32'?'C:/Windows/Fonts/arial.ttf':'/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')})
+ const chunks:Buffer[]=[]
+ const done=new Promise<Response>((resolve,reject)=>{pdf.on('data',b=>chunks.push(b));pdf.on('error',reject);pdf.on('end',()=>resolve(new Response(new Uint8Array(Buffer.concat(chunks)),{headers:{'Content-Type':'application/pdf','Cache-Control':'private, no-store'}})))})
+ pdf.rect(30,30,782,535).lineWidth(4).stroke('#427359').fillColor('#183929').fontSize(34).text(title,{align:'center'}).moveDown()
+ for(const line of lines)pdf.fontSize(18).text(line,{align:'center'}).moveDown()
+ pdf.end();return done
+}
