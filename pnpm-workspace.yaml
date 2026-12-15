@@ -5,3 +5,4 @@ onlyBuiltDependencies:
   - '@nestjs/core'
 overrides:
   'archiver-node>minimatch': ^11.0.8
+  'minimatch@10': ^11.0.8

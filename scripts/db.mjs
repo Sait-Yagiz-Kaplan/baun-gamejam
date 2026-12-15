@@ -1,0 +1,51 @@
+import pg from 'pg'
+import fs from 'node:fs'
+import {password} from '../packages/domain/index.mjs'
+const c=new pg.Client({connectionString:process.env.DATABASE_URL})
+await c.connect()
+const q=async(s,...p)=>(await c.query(s,p)).rows?.[0]?.id
+try{
+await q('begin')
+await q('select pg_advisory_xact_lock(437665)')
+await q('create table if not exists migrations(id text primary key)')
+for(const f of fs.readdirSync('db').filter(x=>x.endsWith('.sql')).sort()){
+ if(!await q('select id from migrations where id=$1',f)){
+ await q(fs.readFileSync('db/'+f,'utf8'))
+ await q('insert into migrations values($1)',f)
+ }
+}
+const env=process.env
+if(env.DEMO==='1'){
+ if(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(env.APP_ORIGIN)||env.DEMO_PASSWORD?.length<16||!env.DEMO_PASSWORD)throw Error('Yerel demo ayarlarını kontrol edin')
+ if(!await q('select id from users limit 1')){
+ const people=['admin','org','juri','egitmen','asistan','aday','efe','ada','cem','deniz','ece','can']
+ const u=[]
+ for(const [i,a] of people.entries())u.push(await q('insert into users(email,name,pass,active,admin) values($1,$2,$3,true,$4) returning id',a+'@example.test',['Sistem Yöneticisi','Ekin Güneş','Defne Kaya','Umut Yıldız','Yağmur Ak','Mert Eren','Efe Aslan','Ada Tan','Cem Işık','Deniz Çınar','Ece Yaz','Can Çelik'][i],await password(env.DEMO_PASSWORD),!i))
+ const now=Date.now(),day=86400000
+ for(let i=0;i<3;i++){
+ const start=now+[21,-1,-365][i]*day
+ const e=await q('insert into events(title,status,seats,opens,closes,starts,ends,results,config) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id',['Kış Jam','Kampüs Jam','Bahar Jam'][i],i===2?'Arşiv':'Yayında',[80,48,60][i],...[-42,-7,0,2,4].map(d=>new Date(start+d*day)),{place:'Balıkesir Üniversitesi',theme:['Sıfır noktası','Zaman döngüsü','Yankı'][i],color:['#bdff52','#68e3ff','#ffad73'][i],description:'48 saat boyunca ekibini kur, fikrini oynanabilir bir oyuna dönüştür. Tasarımcılar, geliştiriciler ve sanatçılar aynı kampüste buluşuyor.',questions:'Neden katılmak istiyorsun?',criteria:'Deneyim:40,Portfolyo:60',rubric:'Oynanış:50,Sanat:30,Ses:20',creative:'Kavram,Renk,Cümle',threshold:70,certificate:'Katılım Belgesi'})
+ for(const [j,r] of ['Organizatör','Jüri','Eğitmen','Yardımcı'].entries())await q('insert into roles values($1,$2,$3)',e,u[j+1],r)
+ const lesson=await q("insert into lessons(e,title,at,minutes,teacher,helper,material) values($1,'Godot ile hızlı prototipleme',$2,90,$3,$4,'https://godotengine.org/') returning id",e,new Date(start-3*day),u[3],u[4])
+ await q("insert into entries(e,uid,kind,body) values($1,$2,'sponsor',$3)",e,u[1],{text:'Piksel Atölye',category:'Ayni',amount:3000})
+ for(let j=0;j<3;j++){
+ const team=i?await q('insert into teams(e,name) values($1,$2) returning id',e,['Orbit','Gece Vardiyası','Küp'][j]):null
+ for(const uid of u.slice(6+j*2,8+j*2)){
+ await q('insert into applications(e,uid,info,verified,state,team) values($1,$2,$3,true,$4,$5)',e,uid,{school:'BAÜN',skill:'Tasarım',department:'Bilgisayar Mühendisliği'},i?'Katılıyor':'İncelemede',team)
+ await q('insert into messages(uid,e,body,sent) values($1,$2,$3,true)',uid,e,i?'Takımın hazır.':'Başvurun alındı.')
+ if(i)await q("insert into attendance values($1,$2,$3,'Katıldı')",e,lesson,uid)
+ }
+ if(i){
+ const g=await q('insert into games(e,team,uid,version,info,final,public) values($1,$2,$3,1,$4,$5,$5) returning id',e,team,u[6+j*2],{title:['Ay İstasyonu','Son Vapur','Orman Ruhu'][j],engine:['Godot','Unity','Godot'][j],text:['Terk edilmiş bir üste kayıp sinyali takip et.','Gece yarısından önce iskeleye ulaş.','Ormanın seslerini izleyerek bulmacaları çöz.'][j],tech:'2D'},i===2)
+ await q("insert into entries(e,uid,team,kind,body) values($1,$2,$3,'task',$4)",e,u[6+j*2],team,{text:'Ana menüyü tamamla',state:'Yapılacak'})
+ if(i===2)await q("insert into jury values($1,$2,$3,$4,$5,'Başarılı atmosfer',true)",e,g,u[2],JSON.stringify(Array(3).fill(92-j*5)),92-j*5)
+ }
+ }
+ }
+ }
+}else if(env.ADMIN_EMAIL&&env.ADMIN_PASSWORD?.length>=16){
+ await q('insert into users(email,name,pass,active,admin) values(lower($1),$2,$3,true,true) on conflict do nothing',env.ADMIN_EMAIL,'Yönetici',await password(env.ADMIN_PASSWORD))
+}
+await q('commit')
+console.log('Veritabanı hazır')
+}finally{await c.end()}
