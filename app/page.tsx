@@ -160,7 +160,7 @@ if(tab==='Oyunlar'||tab==='Teslimler'||tab==='Jüri'){
  {active&&Object.keys(types).slice(0,-1).map(k=><div key={k}>{section(types[k],form(k,'Kaydet',['text',k==='sponsor'?['category',['Nakdi','Ayni']]:'category?','amount?',['team?',teamOpts]]))}</div>)}
  {find}{entries.filter(x=>types[x.kind]&&matches(x)).map(x=><div key={x.id} className="line">{types[x.kind]} · {x.body.text} {x.body.category} {teams.find(t=>t.id===x.team)?.name} {money(Number(x.body.amount||0))}{active&&x.kind==='report'&&form('hide','Gönderiyi gizle',[],{id:x.parent})}</div>)}
  <h3>Etkinlik karşılaştırması</h3>{all.map(v=><a key={v.id} href={addr('Organizasyon',v.id)} className="bar" style={{backgroundSize:Math.max(1,100*v.applicants/Math.max(...all.map(x=>x.applicants),1))+'% 100%'}}>{v.title} · {v.applicants} başvuru · {v.participants} katılımcı</a>)}
- {form('csv','CSV')}{form('excel','Excel')}<a href={String("/api/report")}>PDF</a></>}
+ {form('csv','CSV')}{form('excel','Excel')}<a download="rapor.pdf" href="/api/report">PDF</a></>}
  return <p>Sayfa bulunamadı.</p>
  }
  const inside=!!(logged&&panel.includes(tab))

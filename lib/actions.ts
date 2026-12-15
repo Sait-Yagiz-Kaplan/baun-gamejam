@@ -143,7 +143,7 @@ export async function mutate(q:Q,u:Record<string,string>,a:string,b:Input){
  case 'vote':check(now<ev.results);await one('select 1 from games where id=$1 and e=$2 and public',id(b.id),e);await q('insert into votes values($1,$2,$3)',e,b.id,uid);break
 case 'announce':{
  check(org)
- await q(`insert into messages(uid,e,body,due) select distinct uid,$1,$2,$3 from (select uid,role from roles where e=$1 union select uid,state from applications where e=$1) r where $4='Tümü' or role=$4`,e,ev.title+' · '+str(b.text),b.due?stamp(b.due):now,str(b.role));break}
+ await q(`insert into messages(uid,e,body,due) select distinct uid,$1::uuid,$2::text,$3::timestamptz from (select uid,role from roles where e=$1 union select uid,state from applications where e=$1) r where $4='Tümü' or role=$4`,e,ev.title+' · '+str(b.text),b.due?stamp(b.due):now,str(b.role));break}
  case 'question':case 'answer':case 'rating':case 'excuse':{
  const l=await lesson()
  check(a==='answer'?org||[l.teacher,l.helper].includes(uid):member)

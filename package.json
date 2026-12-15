@@ -9,7 +9,8 @@
     "check": "tsc --noEmit",
     "lint": "eslint app lib",
     "db": "node --env-file-if-exists=.env scripts/db.mjs",
-    "test": "playwright test"
+    "test": "node --env-file-if-exists=.env scripts/test.mjs",
+    "worker": "node --env-file-if-exists=.env scripts/worker.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1190.0",
