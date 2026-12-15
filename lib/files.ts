@@ -15,7 +15,7 @@ export async function upload(q:Q,u:Record<string,string>,r:NextRequest){
  const size=Number(r.headers.get('content-length'))
  check(size>0&&size<=15*1024*1024,'Dosya en fazla 15 MB olabilir.',413)
  const data=Buffer.from(await r.arrayBuffer()),key=randomUUID(),file=join(tmpdir(),key)
- const mime=Object.entries({'255044462d':'application/pdf','504b0304':'application/zip','89504e470d0a1a0a':'image/png','ffd8ff':'image/jpeg'}).find(([s])=>data.subarray(0,8).toString('hex').startsWith(s))?.[1]
+ const mime=data.subarray(0,15).toString().toLowerCase()==='<!doctype html>'?'text/html':Object.entries({'255044462d':'application/pdf','504b0304':'application/zip','89504e470d0a1a0a':'image/png','ffd8ff':'image/jpeg'}).find(([s])=>data.subarray(0,8).toString('hex').startsWith(s))?.[1]
  check(data.length===size&&mime&&mime===r.headers.get('content-type'),'Desteklenmeyen dosya içeriği.',415)
  await writeFile(file,data,{flag:'wx',mode:0o600})
  try{

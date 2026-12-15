@@ -1,0 +1,12 @@
+.env*
+.local
+.next
+.git
+.github
+node_modules
+**/node_modules
+test-results
+reports
+*.log
+*.tsbuildinfo
+public/*.svg

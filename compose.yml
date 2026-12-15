@@ -1,0 +1,68 @@
+x-app: &app
+  image: baun-gamejam:local
+  build:
+    context: .
+    args:
+      GAME_ORIGIN: ${GAME_ORIGIN:-http://localhost:3079}
+  environment: &config
+    DATABASE_URL: postgresql://jam:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/jam
+    APP_ORIGIN: ${APP_ORIGIN:-http://127.0.0.1:3077}
+    GAME_ORIGIN: ${GAME_ORIGIN:-http://localhost:3079}
+    BUCKET: ${BUCKET:-}
+    S3_ENDPOINT: ${S3_ENDPOINT:-}
+    AWS_REGION: ${AWS_REGION:-us-east-1}
+    AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    DEMO: ${DEMO:-0}
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  restart: unless-stopped
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: jam
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "jam"]
+      interval: 5s
+      retries: 20
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["node","scripts/db.mjs"]
+    environment:
+      <<: *config
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+  scanner:
+    image: clamav/clamav:stable
+    volumes: [signatures:/var/lib/clamav]
+  web:
+    <<: *app
+    environment:
+      <<: *config
+      PROXY: ${PROXY:-0}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3077/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 15s
+      retries: 6
+  worker:
+    <<: *app
+    command: ["node","scripts/worker.mjs"]
+    environment:
+      <<: *config
+      SMTP_URL: ${SMTP_URL:-smtp://mail:1025}
+      MAIL_FROM: ${MAIL_FROM:-jam@example.test}
+  player:
+    <<: *app
+    command: ["node","scripts/player.mjs"]
+volumes:
+  pg:
+  signatures:

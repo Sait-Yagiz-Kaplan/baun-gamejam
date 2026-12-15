@@ -1,0 +1,22 @@
+services:
+  caddy:
+    image: caddy:2
+    depends_on: [web,player]
+    ports: ["80:80","443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro","tls:/data"]
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:?}
+      GAME_ORIGIN: ${GAME_ORIGIN:?}
+  migrate:
+    environment:
+      DEMO: "0"
+  web:
+    environment:
+      DEMO: "0"
+      PROXY: "1"
+  worker:
+    environment:
+      SMTP_URL: ${SMTP_URL:?}
+      MAIL_FROM: ${MAIL_FROM:?}
+volumes:
+  tls:

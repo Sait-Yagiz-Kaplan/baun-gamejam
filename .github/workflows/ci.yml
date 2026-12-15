@@ -1,0 +1,51 @@
+name: BAUN GameJam
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["127.0.0.1:5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@10.34.10
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm check && pnpm lint && pnpm build
+      - run: pnpm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: test-results/screens
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "DEMO_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "DEMO=1" >> "$GITHUB_ENV"
+      - run: |
+          docker compose -f compose.yml -f compose.dev.yml config -q
+          docker compose -f compose.yml -f compose.dev.yml build web
+          docker compose -f compose.yml -f compose.dev.yml up --no-build -d
+          curl --retry 45 --retry-delay 3 --retry-all-errors -fsS http://127.0.0.1:3077/api/state -o /tmp/events.json
+          jq -e '.events | length == 3' /tmp/events.json
+      - if: failure()
+        run: docker compose -f compose.yml -f compose.dev.yml logs --tail 40 web migrate
+      - if: always()
+        run: docker compose -f compose.yml -f compose.dev.yml down

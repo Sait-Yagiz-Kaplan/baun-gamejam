@@ -11,7 +11,7 @@ await db.query('create schema '+schema)
 await db.end()
 console.log('İzole şema',schema)
 url.searchParams.set('options','-c search_path='+schema)
-Object.assign(env,{DATABASE_URL:url.href,APP_ORIGIN:'http://127.0.0.1:3088',DEMO:'1',DEMO_PASSWORD:randomBytes(20).toString('hex'),BUCKET:'',MAIL_LOCAL:'0'})
+Object.assign(env,{DATABASE_URL:url.href,APP_ORIGIN:'http://127.0.0.1:3088',GAME_ORIGIN:'http://localhost:3079',DEMO:'1',DEMO_PASSWORD:randomBytes(20).toString('hex'),BUCKET:'',MAIL_LOCAL:'0'})
 for(const args of [['scripts/db.mjs'],['node_modules/@playwright/test/cli.js','test']]){
  const child=spawnSync(process.execPath,args,{stdio:'inherit',env})
  if(child.status!==0){process.exitCode=1;break}

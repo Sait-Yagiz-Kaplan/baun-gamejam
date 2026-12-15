@@ -129,7 +129,7 @@ export async function mutate(q:Q,u:Record<string,string>,a:string,b:Input){
  case 'submit':{
  check(member&&team&&now>=ev.starts&&now<ev.ends,'Teslim aralığı dışında veya takım bulunamadı.',409)
  const info={title:str(b.title),text:str(b.text,2000),engine:str(b.engine),tech:str(b.tech),repo:url(str(b.repo)),video:url(b.video),cover:url(b.cover),screens:url(b.screens)}
- if(b.file)await one("select 1 from files where id=$1 and e=$2 and uid=$3 and mime='application/zip'",id(b.file),e,uid)
+ if(b.file)await one("select 1 from files where id=$1 and e=$2 and uid=$3 and mime in ('application/zip','text/html')",id(b.file),e,uid)
  await q('insert into games(e,team,uid,info,asset,version) select $1,$2,$3,$4,$5,count(*)+1 from games where team=$2',e,team,uid,info,b.file||null);break}
  case 'final':case 'publish':{
  check(org)

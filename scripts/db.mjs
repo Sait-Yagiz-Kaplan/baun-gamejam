@@ -43,6 +43,13 @@ if(env.DEMO==='1'){
  }
  }
  }
+const archive=await q("select id from events where title='Bahar Jam' and status='Arşiv'")
+if(archive&&!await q("select id from teams where e=$1 and name='Yörünge'",archive)){
+ const author=await q("select id from users where email='efe@example.test'")
+ const t=await q("insert into teams(e,name) values($1,'Yörünge') returning id",archive)
+ const asset=await q("insert into files(e,uid,mime,data) values($1,$2,'text/html',$3) returning id",archive,author,fs.readFileSync('scripts/orbit.html'))
+ await q("insert into games(e,uid,team,version,info,asset,final,public) values($1,$2,$3,1,$4,$5,true,true)",archive,author,t,{title:'Yörünge Sinyali',engine:'Canvas',tech:'HTML5',text:'Ay istasyonunda beş sinyali yakala.'},asset)
+}
 }else if(env.ADMIN_EMAIL&&env.ADMIN_PASSWORD?.length>=16){
  await q('insert into users(email,name,pass,active,admin) values(lower($1),$2,$3,true,true) on conflict do nothing',env.ADMIN_EMAIL,'Yönetici',await password(env.ADMIN_PASSWORD))
 }

@@ -1,0 +1,8 @@
+services:
+  web:
+    ports: ["127.0.0.1:3077:3077"]
+  player:
+    ports: ["127.0.0.1:3079:3079"]
+  mail:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025"]

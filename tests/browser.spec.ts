@@ -51,6 +51,17 @@ test('Katılımcı mobil çalışma alanı ve görev ekleme',async({page})=>{
  await expect(page.getByText(title,{exact:false})).toBeVisible()
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375)
 })
+test('İzole HTML5 oyun çerçevesi',async({page})=>{
+ await page.goto('/')
+ await page.locator('.card').last().click()
+ await page.getByText('Oyun vitrini').click()
+ await page.getByText('Oyunu aç').click()
+ const frame=page.frameLocator('iframe')
+ await frame.getByRole('button').click()
+ await expect(frame.locator('span')).toContainText('/ 5')
+ expect(await frame.locator('body').evaluate(()=>self.origin)).toBe('null')
+ expect(await frame.locator('body').evaluate(()=>{try{return document.cookie}catch{return 'isolated'}})).toBe('isolated')
+})
 test('Yerel durum API süresi',async({request})=>{
  const samples=[]
  for(let i=0;i<40;i++){
