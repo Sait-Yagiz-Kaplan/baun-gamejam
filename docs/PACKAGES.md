@@ -110,7 +110,7 @@
 | `@img/sharp-win32-arm64@0.35.6` | geçişli | Apache-2.0 AND LGPL-3.0-or-later | npm | – |
 | `@img/sharp-win32-ia32@0.35.6` | geçişli | Apache-2.0 AND LGPL-3.0-or-later | npm | – |
 | `@img/sharp-win32-x64@0.35.6` | geçişli | Apache-2.0 AND LGPL-3.0-or-later | manifest | 1 |
-| `@isaacs/nonrecursive-glob-match@1.1.0` | geçişli | BlueOak-1.0.0 | manifest | 1 |
+| `@isaacs/nonrecursive-glob-match@1.1.13` | geçişli | BlueOak-1.0.0 | npm | – |
 | `@jridgewell/gen-mapping@0.3.13` | geçişli | MIT | manifest | 1 |
 | `@jridgewell/remapping@2.3.5` | geçişli | MIT | manifest | 1 |
 | `@jridgewell/resolve-uri@3.1.3` | geçişli | MIT | manifest | 1 |
@@ -236,7 +236,7 @@
 | `baseline-browser-mapping@2.11.44` | geçişli | Apache-2.0 | manifest | 1 |
 | `bowser@2.15.1` | geçişli | MIT | manifest | 1 |
 | `brace-expansion@1.1.22` | geçişli | MIT | manifest | 1 |
-| `brace-expansion@5.1.4` | geçişli | MIT | manifest | 1 |
+| `brace-expansion@5.1.6` | geçişli | MIT | npm | – |
 | `braces@3.0.3` | geçişli | MIT | manifest | 1 |
 | `brotli@2.2.0` | geçişli | MIT | manifest | 0 |
 | `browserslist@4.29.6` | geçişli | MIT | manifest | 1 |
@@ -425,7 +425,7 @@
 | `math-intrinsics@1.1.0` | geçişli | MIT | manifest | 1 |
 | `merge2@1.4.1` | geçişli | MIT | manifest | 1 |
 | `micromatch@4.0.8` | geçişli | MIT | manifest | 1 |
-| `minimatch@11.0.13` | geçişli | BlueOak-1.0.0 | manifest | 1 |
+| `minimatch@11.0.25` | geçişli | BlueOak-1.0.0 | npm | – |
 | `minimatch@3.1.5` | geçişli | ISC | manifest | 1 |
 | `minimist@1.2.8` | geçişli | MIT | manifest | 1 |
 | `ms@2.1.3` | geçişli | MIT | manifest | 1 |
