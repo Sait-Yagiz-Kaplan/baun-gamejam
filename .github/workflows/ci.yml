@@ -20,26 +20,50 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: python3 .github/check-ci.py
       - run: npm install --global pnpm@10.34.10
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit --prod
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm check && pnpm lint && pnpm build
-      - run: pnpm test
+      # scripts/test.mjs generates a separate password inside its process.
+      # Only pass numeric test totals to the log, including on failure.
+      - name: Run isolated tests
+        shell: bash
+        run: |
+          set +xv
+          set -euo pipefail
+          pnpm test 2>&1 | sed -nE 's/^[[:space:]]*([0-9]{1,5}) (passed|failed|skipped).*/\1 \2/p'
       - uses: actions/upload-artifact@v4
         with:
           name: screens
-          path: test-results/screens
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            test-results/screens/1440.png
+            test-results/screens/390.png
+            test-results/screens/panel.png
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
-          echo "DEMO_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
-          echo "DEMO=1" >> "$GITHUB_ENV"
-      - run: |
+      - name: Register ephemeral credentials
+        shell: bash
+        run: |
+          set +xv
+          set -euo pipefail
+          db=$(openssl rand -hex 24)
+          printf '::add-mask::%s\n' "$db"
+          demo=$(openssl rand -hex 24)
+          printf '::add-mask::%s\n' "$demo"
+          printf 'POSTGRES_PASSWORD=%s\nDEMO_PASSWORD=%s\nDEMO=1\n' "$db" "$demo" >> "$GITHUB_ENV"
+      - name: Check Compose and restore
+        shell: bash
+        run: |
+          set +xv
+          set -euo pipefail
+          exec >/dev/null 2>&1
           APP_ORIGIN=https://app.example.test GAME_ORIGIN=https://games.example.test SMTP_URL=smtp://mail:1025 MAIL_FROM=jam@example.test docker compose -f compose.yml -f compose.prod.yml config -q
           docker compose -f compose.yml -f compose.dev.yml config -q
           docker compose -f compose.yml -f compose.dev.yml build web
@@ -50,7 +74,8 @@ jobs:
           docker compose exec -T db createdb -U jam restored
           docker compose exec -T db pg_restore -U jam --exit-on-error -d restored /tmp/jam.dump
           test "$(docker compose exec -T db psql -U jam -d restored -Atc 'select count(*) from events')" = 3
-      - if: failure()
-        run: docker compose -f compose.yml -f compose.dev.yml logs --tail 40 web migrate
       - if: always()
-        run: docker compose -f compose.yml -f compose.dev.yml down
+        shell: bash
+        run: |
+          set +xv
+          docker compose -f compose.yml -f compose.dev.yml down >/dev/null 2>&1
