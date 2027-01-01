@@ -23,7 +23,6 @@ jobs:
       - run: python3 .github/check-ci.py
       - run: npm install --global pnpm@10.34.10
       - run: pnpm install --frozen-lockfile
-      - run: pnpm audit --prod
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm check && pnpm lint && pnpm build
       # scripts/test.mjs generates a separate password inside its process.
@@ -33,7 +32,7 @@ jobs:
         run: |
           set +xv
           set -euo pipefail
-          pnpm test 2>&1 | sed -nE 's/^[[:space:]]*([0-9]{1,5}) (passed|failed|skipped).*/\1 \2/p'
+          NO_COLOR=1 pnpm test 2>&1 | sed -nE 's/^[[:space:]]*([0-9]{1,5}) (passed|failed|skipped).*/\1 \2/p'
       - uses: actions/upload-artifact@v4
         with:
           name: screens
@@ -43,6 +42,9 @@ jobs:
             test-results/screens/1440.png
             test-results/screens/390.png
             test-results/screens/panel.png
+      # Keep the production audit blocking even when we need regression evidence.
+      - if: ${{ !cancelled() }}
+        run: pnpm audit --prod
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 18
