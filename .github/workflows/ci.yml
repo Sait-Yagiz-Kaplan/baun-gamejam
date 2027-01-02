@@ -34,7 +34,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends clamdscan
           sudo mkdir -p /etc/clamav
           printf 'TCPSocket 3310\nTCPAddr 127.0.0.1\n' | sudo tee /etc/clamav/clamd.conf >/dev/null
-          clamdscan --stream --no-summary /dev/null
+          clamdscan --stream --no-summary public/scene0.png
       - run: npm install --global pnpm@10.34.10
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
