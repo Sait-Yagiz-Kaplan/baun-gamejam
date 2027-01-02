@@ -16,6 +16,11 @@ export async function GET(r: NextRequest, { params }: Context) {
         appGrade: p.get("appGrade"),
         appFaculty: p.get("appFaculty"),
         appSearch: p.get("appSearch"),
+        appSort: p.get("appSort"),
+        page: p.get("page"),
+        pageSize: p.get("pageSize"),
+        postAlbum: p.get("postAlbum"),
+        postDate: p.get("postDate"),
       });
     if (action === "file") return download(q, u, id(p.get("id")));
     if (action === "verify" || action === "pdf") {

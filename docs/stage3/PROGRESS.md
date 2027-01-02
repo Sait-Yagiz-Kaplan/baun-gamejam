@@ -196,3 +196,34 @@ Running 61 tests using 1 worker
   61 passed (48.1s)
 ```
 - **Çözülemeyenler / Sınırlar:** Gerçek zararlı yazılım ikilisi diske yazılmadı; gerçek Windows Defender temiz taraması, fail-closed 422, ZIP traversal/bombası, MIME spoofing ve depolama kotası doğrulandı. Canlı HTTPS/TLS dağıtımı çevrimdışı kapsam dışındadır. `21.e` (ER diyagramı), `21.g` (yedek/geri yükleme) ve `23.e` (`pnpm audit --prod`) Grup 8'de tamamlanacaktır.
+
+## Grup 7 — UI, Kullanılabilirlik, Erişilebilirlik, Sayfalama ve Mobil
+
+- **Kapsanan madde ID'leri:** `R079`–`R083` (`15.a`–`15.e`), `R132`–`R140` (`25.a`–`25.i`)
+- **Yapılan değişiklikler:**
+  - `lib/read.ts` & `app/api/[action]/route.ts`: Sunucu tarafı sayfalama (`page`, `pageSize`), sıralama (`appSort`: priority/score/gpa/name/created) ve sosyal duvar albüm/tarih filtreleme (`postAlbum`, `postDate`).
+  - `lib/files.ts`: `sharp` ile 1920px üst sınır yeniden boyutlandırma ve optimize JPEG/PNG kodlama.
+  - `lib/actions.ts` & `app/page.tsx` & `app/globals.css`: Kişi/takım etiketli paylaşım (`taggedTeam`, `taggedUser`), albüm/tarih filtreleri, Büyük Ekran Canlı Paylaşım Duvarı (`liveWall`), `XMLHttpRequest` gerçek dosya yükleme ilerleme çubuğu (`<progress>`), skip-to-content klavye atlama bağlantısı, `main#main-content`, `aria-expanded`, `aria-live`, iyileştirilmiş kontrast tokenları ve aday listesi sayfalama/sıralama denetimleri.
+  - `tests/group7-ui-perf.spec.ts`.
+- **Kontrol/Lint/Build:** `tsc --noEmit`: exit 0; `eslint app lib`: exit 0; `next build`: exit 0.
+- **Test çıktısı (`node scripts/test.mjs`):**
+```text
+İzole şema test_92543e7833df8c5f
+Veritabanı hazır
+Running 64 tests using 1 worker
+  ok  1..24 tests\api.spec.ts (24/24 passed)
+  ok  25..30 tests\browser.spec.ts (6/6 passed; 40 seri istek p50 / p95 (ms) 9.15 12.26)
+  ok  31..32 tests\flows.spec.ts (2/2 passed)
+  ok  33..36 tests\group1-compliance.spec.ts (4/4 passed)
+  ok  37..38 tests\group2-compliance.spec.ts (2/2 passed)
+  ok  39..42 tests\group3-compliance.spec.ts (4/4 passed)
+  ok  43..46 tests\group4-compliance.spec.ts (4/4 passed)
+  ok  47..49 tests\group5-compliance.spec.ts (3/3 passed)
+  ok  50..52 tests\group6-compliance.spec.ts (3/3 passed)
+  ok  53 tests\group7-ui-perf.spec.ts › G7-01 Mobil 375px başvuru ve program/yoklama ekranları taşma olmadan çalışır (729ms)
+  ok  54 tests\group7-ui-perf.spec.ts › G7-02 Erişilebilirlik, klavye atlama bağlantısı, canlı duvar (büyük ekran) ve albüm filtresi (397ms)
+  ok  55 tests\group7-ui-perf.spec.ts › G7-03 Sunucu tarafı sayfalama/sıralama ve eşzamanlı API performans ölçümü (546ms; 20 eszamanli GET /api/state p50 150.19ms / p95 239.78ms / toplam 243.78ms)
+  ok  56..64 tests\unit.spec.ts (9/9 passed)
+  64 passed (47.5s)
+```
+- **Çözülemeyenler:** Grup 7 kapsamındaki tüm maddeler tamamlandı ve doğrulandı.

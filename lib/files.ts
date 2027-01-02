@@ -133,12 +133,16 @@ export async function upload(q: Q, u: Record<string, string>, r: NextRequest) {
   await scanBufferFailClosed(data);
   if (mime.startsWith("image/")) {
     try {
-      data = await sharp(data, {
+      const pipeline = sharp(data, {
         limitInputPixels: 16000000,
         failOn: "warning",
       })
         .rotate()
-        .toBuffer();
+        .resize(1920, 1920, { fit: "inside", withoutEnlargement: true });
+      data =
+        mime === "image/jpeg"
+          ? await pipeline.jpeg({ quality: 84, mozjpeg: true }).toBuffer()
+          : await pipeline.png({ compressionLevel: 8 }).toBuffer();
     } catch {
       throw new Problem("Görsel bozuk veya çok büyük.", 415);
     }

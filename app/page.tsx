@@ -340,6 +340,34 @@ async function api(path: string, data?: Dict | File) {
   if (!res.ok) throw Error(v.error);
   return v;
 }
+async function uploadWithProgress(
+  path: string,
+  file: File,
+  onProgress: (pct: number) => void,
+): Promise<Dict> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/" + path);
+    xhr.setRequestHeader("x-jam", "1");
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable) {
+        onProgress(Math.min(100, Math.round((ev.loaded / ev.total) * 100)));
+      }
+    };
+    xhr.onload = () => {
+      try {
+        const parsed = JSON.parse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300) resolve(parsed);
+        else reject(Error(parsed.error || "Dosya yüklenemedi."));
+      } catch {
+        reject(Error("Dosya yüklenemedi."));
+      }
+    };
+    xhr.onerror = () => reject(Error("Ağ hatası nedeniyle dosya yüklenemedi."));
+    xhr.send(file);
+  });
+}
 function addr(tab: string, e = "", game = "") {
   return (
     "/?tab=" +
@@ -359,6 +387,12 @@ export default function Page() {
     [mobile, menu] = useState(false),
     [filter, search] = useState(""),
     [yearFilter, setYearFilter] = useState(""),
+    [albumFilter, setAlbumFilter] = useState(""),
+    [dateFilter, setDateFilter] = useState(""),
+    [liveWall, setLiveWall] = useState(false),
+    [appPage, setAppPage] = useState(1),
+    [appSort, setAppSort] = useState("priority"),
+    [uploadPct, setUploadPct] = useState<number | null>(null),
     [tick, time] = useState(0),
     [qr, code] = useState<Dict>(),
     [preview, plan] = useState<Dict[]>([]),
@@ -646,7 +680,11 @@ export default function Page() {
       }
       const file = new FormData(form).get("upload");
       if (file instanceof File && file.size) {
-        b.file = (await api("upload?e=" + e, file)).id;
+        setUploadPct(0);
+        b.file = (
+          await uploadWithProgress("upload?e=" + e, file, setUploadPct)
+        ).id;
+        setUploadPct(100);
       }
       const result = await api(a, { e, ...b });
       if (a === "login") {
@@ -686,6 +724,7 @@ export default function Page() {
       fail((err as Error).message || "İşlem tamamlanamadı.");
     } finally {
       lock(false);
+      setUploadPct(null);
     }
   }
   function form(
@@ -1528,7 +1567,55 @@ export default function Page() {
         </>
       );
     }
-    if (tab === "Duvar")
+    if (tab === "Duvar") {
+      const posts = list("post");
+      const albums = Array.from(
+        new Set(posts.map((p) => p.body.album).filter(Boolean)),
+      );
+      const filteredPosts = posts.filter(
+        (p) =>
+          matches(p) &&
+          (!albumFilter || p.body.album === albumFilter) &&
+          (!dateFilter ||
+            new Date(p.created).toISOString().startsWith(dateFilter)),
+      );
+      if (liveWall) {
+        return (
+          <div className="liveWall" role="region" aria-label="Canlı paylaşım duvarı">
+            <div className="line">
+              <h2>{ev.title} · Canlı Paylaşım Duvarı</h2>
+              <button
+                type="button"
+                className="outline"
+                onClick={() => setLiveWall(false)}
+              >
+                Büyük ekrandan çık
+              </button>
+            </div>
+            <div className="liveGrid">
+              {filteredPosts.map((p) => (
+                <article key={p.id}>
+                  <h3>{p.name}</h3>
+                  <p>
+                    {p.body.album} · {dt(p.created, true)}
+                  </p>
+                  <div>{p.body.text}</div>
+                  {p.body.file && (
+                    <Image
+                      className="photo"
+                      unoptimized
+                      width={560}
+                      height={340}
+                      src={"/api/file?id=" + p.body.file}
+                      alt={p.body.text}
+                    />
+                  )}
+                </article>
+              ))}
+            </div>
+          </div>
+        );
+      }
       return (
         <>
           {active &&
@@ -1541,60 +1628,108 @@ export default function Page() {
                 "video?",
                 "album?",
                 "tags?",
+                ["taggedTeam?", teamOpts, "Etiketli takım"],
+                ["taggedUser?", personOpts, "Etiketli kişi"],
                 ["visibility", ["Katılımcılar", "Herkes"]],
               ]),
             )}
-          {find}
-          {!list("post").length && <p>Henüz paylaşım yok.</p>}
-          {list("post")
-            .filter(matches)
-            .map((p) => (
-              <article key={p.id}>
-                <h3>{p.name}</h3>
-                <p>
-                  {p.body.album} · {dt(p.created, true)}
-                </p>
-                <div>{p.body.text}</div>
-                {p.body.file && (
-                  <Image
-                    className="photo"
-                    unoptimized
-                    width={560}
-                    height={340}
-                    src={"/api/file?id=" + p.body.file}
-                    alt={p.body.text}
-                  />
-                )}
-                {p.body.video && <a href={p.body.video}>Video</a>}
-                <p>
-                  {p.body.tags} ·{" "}
-                  {list("like").filter((x) => x.parent === p.id).length} beğeni
-                </p>
-                {list("comment")
-                  .filter((x) => x.parent === p.id)
-                  .map((x) => (
-                    <p key={x.id}>
-                      {x.name} · {x.body.text}
-                      {org && form("hide", "Gizle", [], { id: x.id })}
-                    </p>
-                  ))}
-                {active && logged && (
-                  <>
-                    {form("like", "Beğen", [], { id: p.id })}
-                    {org && form("hide", "Gizle", [], { id: p.id })}
-                    {section(
-                      "Yorum veya şikâyet",
-                      <>
-                        {form("comment", "Yorum yaz", ["text"], { id: p.id })}
-                        {form("report", "Bildir", ["text"], { id: p.id })}
-                      </>,
-                    )}
-                  </>
-                )}
-              </article>
-            ))}
+          <div className="row">
+            {find}
+            <label>
+              Albüm
+              <select
+                aria-label="Albüm filtresi"
+                value={albumFilter}
+                onChange={(evSel) => setAlbumFilter(evSel.target.value)}
+              >
+                <option value="">Tüm albümler</option>
+                {albums.map((alb) => (
+                  <option key={alb} value={alb}>
+                    {alb}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Tarih
+              <input
+                type="date"
+                aria-label="Tarih filtresi"
+                value={dateFilter}
+                onChange={(evDate) => setDateFilter(evDate.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="small"
+              onClick={() => setLiveWall(true)}
+            >
+              Büyük ekran modu
+            </button>
+          </div>
+          {!filteredPosts.length && <p>Henüz paylaşım yok.</p>}
+          {filteredPosts.map((p) => (
+            <article key={p.id}>
+              <h3>{p.name}</h3>
+              <p>
+                {p.body.album} · {dt(p.created, true)}
+              </p>
+              <div>{p.body.text}</div>
+              {p.body.file && (
+                <Image
+                  className="photo"
+                  unoptimized
+                  width={560}
+                  height={340}
+                  src={"/api/file?id=" + p.body.file}
+                  alt={p.body.text}
+                />
+              )}
+              {p.body.video && <a href={p.body.video}>Video</a>}
+              <p>
+                {[
+                  p.body.tags,
+                  p.body.taggedTeam
+                    ? "Takım: " +
+                      (teams.find((t) => t.id === p.body.taggedTeam)?.name ||
+                        "")
+                    : "",
+                  p.body.taggedUser
+                    ? "Kişi: " +
+                      (people.find((u2) => u2.uid === p.body.taggedUser)
+                        ?.name || "")
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}{" "}
+                · {list("like").filter((x) => x.parent === p.id).length} beğeni
+              </p>
+              {list("comment")
+                .filter((x) => x.parent === p.id)
+                .map((x) => (
+                  <p key={x.id}>
+                    {x.name} · {x.body.text}
+                    {org && form("hide", "Gizle", [], { id: x.id })}
+                  </p>
+                ))}
+              {active && logged && (
+                <>
+                  {form("like", "Beğen", [], { id: p.id })}
+                  {org && form("hide", "Gizle", [], { id: p.id })}
+                  {section(
+                    "Yorum veya şikâyet",
+                    <>
+                      {form("comment", "Yorum yaz", ["text"], { id: p.id })}
+                      {form("report", "Bildir", ["text"], { id: p.id })}
+                    </>,
+                  )}
+                </>
+              )}
+            </article>
+          ))}
         </>
       );
+    }
     if (!logged) return auth;
     if (tab === "scan")
       return form("scan", "Yoklamayı onayla", [], {
@@ -2186,7 +2321,23 @@ export default function Page() {
           ))}
         </>
       );
-    if (tab === "Adaylar")
+    if (tab === "Adaylar") {
+      const perPage = 20;
+      const filteredList = apps.filter(matches).sort((a, b) => {
+        if (appSort === "gpa")
+          return Number(b.info?.gpa ?? -1) - Number(a.info?.gpa ?? -1);
+        if (appSort === "score")
+          return Number(b.score ?? -1) - Number(a.score ?? -1);
+        if (appSort === "name")
+          return String(a.name || "").localeCompare(String(b.name || ""), "tr");
+        return (a.rank || 0) - (b.rank || 0);
+      });
+      const totalPages = Math.max(1, Math.ceil(filteredList.length / perPage));
+      const curPage = Math.min(appPage, totalPages);
+      const pagedApps = filteredList.slice(
+        (curPage - 1) * perPage,
+        curPage * perPage,
+      );
       return (
         <>
           {stats}
@@ -2194,7 +2345,10 @@ export default function Page() {
             {["İncelemede", "Davet", "Katılıyor", "Yedek", "Ret", "Programcı", "Tasarımcı"].map((s) => (
               <button
                 key={s}
-                onClick={() => search(filter === s ? "" : s)}
+                onClick={() => {
+                  search(filter === s ? "" : s);
+                  setAppPage(1);
+                }}
                 className="small"
               >
                 {s} ·{" "}
@@ -2205,11 +2359,24 @@ export default function Page() {
                 }
               </button>
             ))}
+            <label>
+              Sırala
+              <select
+                aria-label="Aday sıralama"
+                value={appSort}
+                onChange={(evSel) => setAppSort(evSel.target.value)}
+              >
+                <option value="priority">Öncelik puanı</option>
+                <option value="score">İnceleme puanı</option>
+                <option value="gpa">GNO</option>
+                <option value="name">Ad soyad</option>
+              </select>
+            </label>
             {form("candidatesCsv", "Adayları CSV indir")}
             {form("candidatesExcel", "Adayları Excel indir")}
           </div>
           {find}
-          {apps.filter(matches).map((x) => (
+          {pagedApps.map((x) => (
             <div key={x.uid}>
               {section(
                 "#" +
@@ -2307,8 +2474,32 @@ export default function Page() {
               )}
             </div>
           ))}
+          {totalPages > 1 && (
+            <div className="row">
+              <button
+                type="button"
+                className="small"
+                disabled={curPage <= 1}
+                onClick={() => setAppPage(curPage - 1)}
+              >
+                Önceki sayfa
+              </button>
+              <span>
+                Sayfa {curPage} / {totalPages} ({filteredList.length} kayıt)
+              </span>
+              <button
+                type="button"
+                className="small"
+                disabled={curPage >= totalPages}
+                onClick={() => setAppPage(curPage + 1)}
+              >
+                Sonraki sayfa
+              </button>
+            </div>
+          )}
         </>
       );
+    }
     if (tab === "İşlem geçmişi")
       return (
         <>
@@ -2478,6 +2669,9 @@ export default function Page() {
         } as CSSProperties
       }
     >
+      <a className="skip" href="#main-content">
+        İçeriğe atla
+      </a>
       <header>
         <div className="wrap top">
           <a className="logo" href={addr("Ana sayfa")}>
@@ -2540,6 +2734,7 @@ export default function Page() {
             )}
             <button
               aria-label="Menü"
+              aria-expanded={mobile}
               className="hamb"
               onClick={() => menu(!mobile)}
             >
@@ -2548,9 +2743,23 @@ export default function Page() {
           </div>
         </div>
       </header>
-      <main className="wrap">
+      <main id="main-content" className="wrap">
+        {uploadPct !== null && (
+          <div className="box" role="status" aria-live="polite">
+            Dosya yükleniyor: %{uploadPct}
+            <progress
+              value={uploadPct}
+              max={100}
+              aria-label="Dosya yükleme ilerlemesi"
+            />
+          </div>
+        )}
         {(error || msg) && (
-          <div role="alert" className={"toast " + (error ? "bad" : "")}>
+          <div
+            role="alert"
+            aria-live="polite"
+            className={"toast " + (error ? "bad" : "")}
+          >
             <Check />
             {error || msg}
           </div>

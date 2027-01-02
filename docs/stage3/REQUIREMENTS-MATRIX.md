@@ -90,11 +90,11 @@
 | R078 | 14.a | G4 | Etkinlik/rol bazlı, zamanlanmış duyuru | Kısmi | Tamamlandı | G4: Etkinlik ve rol bazlı, due ile zamanlanmış duyurular; API 19 | F bildirim |
 | R079 | 14.b | G4 | Uygulama içi/e-posta, okunma ve şablon yönetimi | Kısmi | Tamamlandı | G4: Uygulama içi/e-posta bildirimleri, okunma durumu, mailQueue hata/retry görünümü; API 19 + G4-01 | F bildirim |
 | R080 | 14.c | G4 | Başvuru, kabul, ders, teslim ve jüri hatırlatmaları | Kısmi | Tamamlandı | G4: Başvuru, kabul, eğitim (1s), oyun teslimi (6s) ve jüri değerlendirme (24s) hatırlatmaları; G4-04 | F bildirim |
-| R081 | 15.a | G7 | Fotoğraf/video paylaşımı, açıklama ve albüm | Kısmi | Kısmi | `actions.ts:681–700`; `app/page.tsx` Duvar | F sosyal |
-| R082 | 15.b | G7 | Beğeni, yorum, kişi/takım etiketi ve uygunsuz içerik bildirimi | Kısmi | Kısmi | `actions.ts:702–744`; `entries` unique like | F sosyal |
-| R083 | 15.c | G7 | Moderasyon ve görünürlük izni | Kısmi | Kısmi | `entries.hidden`; `read.ts` visibility; `actions.ts` hide | F sosyal, G kaynak |
-| R084 | 15.d | G7 | Etkinlik/tarih filtreli albüm ve canlı büyük ekran | Eksik | Eksik | `app/page.tsx` Duvar; 10 sn refresh | F sosyal/UI |
-| R085 | 15.e | G7 | Görsel optimizasyonu | Kısmi | Kısmi | `lib/files.ts` `sharp` rotate/encode; `app/page.tsx` Next Image | F sosyal/Test |
+| R081 | 15.a | G7 | Fotoğraf/video paylaşımı, açıklama ve albüm | Kısmi | Tamamlandı | G7: Fotoğraf yükleme, harici video bağlantısı, açıklama ve albüm alanı; API 20 + app/page.tsx | F sosyal |
+| R082 | 15.b | G7 | Beğeni, yorum, kişi/takım etiketi ve uygunsuz içerik bildirimi | Kısmi | Tamamlandı | G7: Beğeni, yorum, kişi (taggedUser) / takım (taggedTeam) etiketleme ve şikâyet bildirimi; API 20 + app/page.tsx | F sosyal |
+| R083 | 15.c | G7 | Moderasyon ve görünürlük izni | Kısmi | Tamamlandı | G7: Herkes/Katılımcılar görünürlük izni ve organizatör moderasyon/gizleme; API 20 | F sosyal, G kaynak |
+| R084 | 15.d | G7 | Etkinlik/tarih filtreli albüm ve canlı büyük ekran | Eksik | Tamamlandı | G7: Albüm ve tarih filtreleri + Büyük ekran canlı paylaşım duvarı (liveWall, 10sn yenileme); G7-02 | F sosyal/UI |
+| R085 | 15.e | G7 | Görsel optimizasyonu | Kısmi | Tamamlandı | G7: sharp 1920px boyutlandırma, EXIF döndürme ve optimize JPEG/PNG kodlama + Next Image; lib/files.ts | F sosyal/Test |
 | R086 | 16.a | G4 | Katılımcı/eğitmen/yardımcı/jüri/ödül belgeleri | Hatalı | Tamamlandı | G4: Katılımcı, Eğitmen, Yardımcı, Jüri ve Ödül belgeleri (rol bazlı unique index); G4-04 | F belge |
 | R087 | 16.b | G4 | Etkinlik şablonu ve PDF üretimi | Kısmi | Tamamlandı | G4: Etkinlik vurgu rengi, rol şablonu ve gömülü QR doğrulamalı PDF üretimi; G4-04 | F belge |
 | R088 | 16.c | G4 | Devam/katılım koşuluna göre otomatik tanımlama | Kısmi | Tamamlandı | G4: POST /api/issueEligible ile devam/rol koşulunu sağlayanlara otomatik toplu belge tanımlama; G4-04 | F belge |
@@ -141,15 +141,15 @@
 | R129 | 24.e | G1 | Öğrenci no/iletişim/transkript/ücret verisinin korunması | Kısmi | Tamamlandı | G1: Transkript/kişisel veri koruması + admin retention/anonymize işlemleri; G1-04 | G kişisel veri |
 | R130 | 24.f | G1 | Medya görünürlük izinleri ve loglarda sır bulunmaması | Kısmi | Tamamlandı | G1: sanitizeAudit tüm parola/token/secret/qr anahtarlarını temizler; unit + G1-03 | G kişisel veri |
 | R131 | 24.g | G1 | Veri saklama/silme ve testlerde sentetik veri | Kısmi | Tamamlandı | G1: Yalnız sentetik demo verileri + admin retention/anonymize politikası; G1-04 | G kişisel veri |
-| R132 | 25.a | G7 | Modern/özgün, rol tabanlı, tutarlı tasarım | Kısmi | Kısmi | `app/page.tsx`; `app/globals.css`; screenshot dosyaları | UI tasarım/kullanım |
-| R133 | 25.b | G7 | Form hata/başarı/yükleniyor/boş durumları ve kritik onay | Kısmi | Kısmi | `app/page.tsx` `send`, toast, skeleton, empty states, confirm | UI kullanım |
-| R134 | 25.c | G7 | Klavye, kontrast, etiket ve erişilebilir form | Kısmi | Kısmi | label/input; `:focus-visible`; aria-label/alert `page.tsx`, CSS | UI erişim |
-| R135 | 25.d | G7 | Mobil başvuru/yoklama, responsive deneyim | Kısmi | Kısmi | `tests/browser.spec.ts`; coordinator run desktop 1440/390 px, participant workspace 375 px PASS | UI mobil |
-| R136 | 25.e | G7 | Sayfalama, server-side filtre/sıralama, sorgu/önbellek | Eksik | Eksik | `read.ts` tüm koleksiyonları getiriyor; istemci `matches()` | UI/Test perf |
-| R137 | 25.f | G7 | Görsel optimizasyonu, dinamik yükleme, upload progress | Kısmi | Kısmi | `sharp`, Next Image; form upload | UI/Test perf |
-| R138 | 25.g | G7 | Birim/entegrasyon/E2E, yetki/iş kuralı/dosya/hata/concurrency testleri | Kısmi | Kısmi | `tests/*.spec.ts`; coordinator 36/36; targeted result JSON | Test |
-| R139 | 25.h | G7 | Ölçümlü performans | Kısmi | Kısmi | `tests/browser.spec.ts`; coordinator run 40 seri yerel GET, p50 8.84 ms/p95 10.05 ms | Test perf |
-| R140 | 25.i | G7 | Arıza/boş/yükleniyor durumlarının tekrarlanabilir raporu | Kısmi | Kısmi | `scripts/test.mjs`; `COORDINATOR-RUNTIME-TESTS.txt`; targeted JSON | Test docs |
+| R132 | 25.a | G7 | Modern/özgün, rol tabanlı, tutarlı tasarım | Kısmi | Tamamlandı | G7: Özgün koyu/açık tema, dinamik etkinlik temaları ve rol bazlı paneller; browser 25-28 + G7-01/02 | UI tasarım/kullanım |
+| R133 | 25.b | G7 | Form hata/başarı/yükleniyor/boş durumları ve kritik onay | Kısmi | Tamamlandı | G7: Hata/başarı toast (aria-live), iskelet yükleme, boş durumlar, dosya yükleme ilerleme çubuğu ve kritik onay; app/page.tsx | UI kullanım |
+| R134 | 25.c | G7 | Klavye, kontrast, etiket ve erişilebilir form | Kısmi | Tamamlandı | G7: Skip-to-content bağlantısı, main landmark, klavye odak/Tab, erişilebilir etiketler, yüksek kontrast tokenları; G7-02 | UI erişim |
+| R135 | 25.d | G7 | Mobil başvuru/yoklama, responsive deneyim | Kısmi | Tamamlandı | G7: 1440/390/375px ana sayfa, katılımcı çalışma alanı, mobil başvuru ve mobil program/yoklama sıfır taşma; browser 26/28 + G7-01 | UI mobil |
+| R136 | 25.e | G7 | Sayfalama, server-side filtre/sıralama, sorgu/önbellek | Eksik | Tamamlandı | G7: Sunucu tarafı sayfalama (page/pageSize), sıralama (appSort) ve filtreleme (appState/Category/Grade/Faculty/postAlbum/Date); G7-03 | UI/Test perf |
+| R137 | 25.f | G7 | Görsel optimizasyonu, dinamik yükleme, upload progress | Kısmi | Tamamlandı | G7: sharp görsel optimizasyonu, dinamik excel modülü yükleme ve XMLHttpRequest gerçek yükleme ilerlemesi (progress); lib/files.ts + app/page.tsx | UI/Test perf |
+| R138 | 25.g | G7 | Birim/entegrasyon/E2E, yetki/iş kuralı/dosya/hata/concurrency testleri | Kısmi | Tamamlandı | G7: 64/64 birim, entegrasyon, E2E, yetki, eşzamanlılık, SMTP retry, GitHub outage ve dosya güvenliği testi; node scripts/test.mjs | Test |
+| R139 | 25.h | G7 | Ölçümlü performans | Kısmi | Tamamlandı | G7: 40 seri istek (p50 9.15ms / p95 12.26ms) ve 20 eşzamanlı GET /api/state (p50 150.19ms / p95 239.78ms, %100 200); browser 30 + G7-03 | Test perf |
+| R140 | 25.i | G7 | Arıza/boş/yükleniyor durumlarının tekrarlanabilir raporu | Kısmi | Tamamlandı | G7: Tekrarlanabilir izole şema test koşusu ve PROGRESS.md/STAGE3-REPORT.md kanıt kayıtları; G0-G7 | Test docs |
 | R141 | 27.a | G8 | GitHub deposu ve hedef revision | Tamamlandı | Tamamlandı | `git rev-parse HEAD`; `git status --short` | Git |
 | R142 | 27.b | G8 | Anlamlı commit geçmişi, branch/merge/release ve `.gitignore`/repoda sır bulunmaması | Kısmi | Kısmi | `git log --oneline -5` son beş açıklayıcı commit’i gösterdi; `.gitignore` sır/DB yollarını hariç tutuyor | Git/G güvenlik |
 | R143 | 27.c | G8 | README kurulum ve deploy talimatı | Kısmi | Kısmi | `repo\README.md`; `docs\NOTICE.md`; `docs\PACKAGES.md` | Doküman |

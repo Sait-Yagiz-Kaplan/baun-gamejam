@@ -9,6 +9,11 @@ export type ReadFilters = {
   appGrade?: string | null;
   appFaculty?: string | null;
   appSearch?: string | null;
+  appSort?: string | null;
+  page?: string | null;
+  pageSize?: string | null;
+  postAlbum?: string | null;
+  postDate?: string | null;
 };
 export async function read(
   q: Q,
@@ -117,7 +122,7 @@ export async function read(
       rank: idx + 1,
       suggested_list: idx < Number(ev.seats || 0) ? "Asil" : "Yedek",
     }));
-  const apps = rankedApps.filter((a) => {
+  const filteredApps = rankedApps.filter((a) => {
     if (filters.appState && a.state !== filters.appState) return false;
     if (filters.appCategory && a.info?.category !== filters.appCategory)
       return false;
@@ -137,6 +142,40 @@ export async function read(
     }
     return true;
   });
+  if (filters.appSort === "gpa") {
+    filteredApps.sort(
+      (a, b) => Number(b.info?.gpa ?? -1) - Number(a.info?.gpa ?? -1),
+    );
+  } else if (filters.appSort === "score") {
+    filteredApps.sort(
+      (a, b) => Number(b.score ?? -1) - Number(a.score ?? -1),
+    );
+  } else if (filters.appSort === "name") {
+    filteredApps.sort((a, b) =>
+      String(a.name || "").localeCompare(String(b.name || ""), "tr"),
+    );
+  } else if (filters.appSort === "created") {
+    filteredApps.sort(
+      (a, b) => Date.parse(b.created) - Date.parse(a.created),
+    );
+  }
+  const pageNum = Math.max(1, Number(filters.page || 1) || 1);
+  const pageSizeNum = filters.pageSize
+    ? Math.min(100, Math.max(1, Number(filters.pageSize) || 20))
+    : 0;
+  const apps = pageSizeNum
+    ? filteredApps.slice((pageNum - 1) * pageSizeNum, pageNum * pageSizeNum)
+    : filteredApps;
+  const pagination = {
+    apps: {
+      page: pageNum,
+      pageSize: pageSizeNum || filteredApps.length,
+      total: filteredApps.length,
+      totalPages: pageSizeNum
+        ? Math.max(1, Math.ceil(filteredApps.length / pageSizeNum))
+        : 1,
+    },
+  };
   const people =
     staff || member
       ? await q(
@@ -271,7 +310,7 @@ export async function read(
     team,
     judge,
   );
-  const entries = await q(
+  const rawEntries = await q(
     `select x.*,name from entries x join users on users.id=x.uid where x.e=$1 and ($2 or (not x.hidden and (x.kind='sponsor' or (x.kind='award' and $7) or (x.kind in ('post','like','comment') and (x.body->>'visibility'='Herkes' or $3)) or (x.kind in ('question','answer','material') and ($3 or $4)) or (x.kind='duration_claim' and x.uid=$6) or ((x.kind in ('task','log','mentor','support') and team=$5 or x.kind in ('mentor','support') and $8)) or (x.kind='creative' and (x.uid=$6 or ($5::uuid is not null and exists(select 1 from applications ca where ca.e=x.e and ca.uid=x.uid and ca.team=$5 and ca.state='Katılıyor')))) or (x.kind in ('excuse','rating','report') and uid=$6)))) order by created desc`,
     e,
     org,
@@ -282,6 +321,16 @@ export async function read(
     ev.results <= new Date(),
     ev.roles.includes("Mentor"),
   );
+  const entries = rawEntries.filter((x) => {
+    if (x.kind !== "post") return true;
+    if (filters.postAlbum && x.body?.album !== filters.postAlbum) return false;
+    if (
+      filters.postDate &&
+      !new Date(x.created).toISOString().startsWith(filters.postDate)
+    )
+      return false;
+    return true;
+  });
   const missingCreative = org
     ? await q(
         "select a.uid,u.name,a.team from applications a join users u on u.id=a.uid where a.e=$1 and a.state='Katılıyor' and not exists(select 1 from entries x where x.e=a.e and x.uid=a.uid and x.kind='creative') order by u.name",
@@ -389,6 +438,7 @@ export async function read(
     member,
     me,
     apps,
+    pagination,
     people,
     roles,
     lessons,

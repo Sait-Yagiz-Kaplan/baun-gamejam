@@ -1739,10 +1739,12 @@ export async function mutate(
         );
       await entry({
         text: str(b.text),
-        album: b.album,
-        tags: b.tags,
+        album: b.album || "",
+        tags: b.tags || "",
+        taggedTeam: b.taggedTeam ? id(b.taggedTeam) : "",
+        taggedUser: b.taggedUser ? id(b.taggedUser) : "",
         video: url(b.video),
-        file: b.file,
+        file: b.file || "",
         visibility: b.visibility === "Herkes" ? "Herkes" : "Katılımcılar",
       });
       break;
