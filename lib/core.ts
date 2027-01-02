@@ -1,6 +1,11 @@
 import { Pool, PoolClient } from "pg";
 import { NextRequest, NextResponse } from "next/server";
-import { digest, token, password } from "../packages/domain/index.mjs";
+import {
+  digest,
+  token,
+  password,
+  sanitizeAudit,
+} from "../packages/domain/index.mjs";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 export const env = process.env,
@@ -9,11 +14,14 @@ export const env = process.env,
 export const demo =
   env.DEMO === "1" &&
   /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin || "");
-const pool = new Pool({
+export const pool = new Pool({
   connectionString: env.DATABASE_URL,
   max: 12,
   statement_timeout: 12000,
 });
+export async function recordOutsideTx(sql: string, ...args: unknown[]) {
+  await pool.query(sql, args);
+}
 export class Problem extends Error {
   constructor(
     message: string,
@@ -82,7 +90,11 @@ export async function run(
       );
       check(
         rate.n <
-          (/login|reset|register|forgot/.test(r.nextUrl.pathname) ? 16 : 100),
+          (/reset|register|forgot/.test(r.nextUrl.pathname)
+            ? 16
+            : /login/.test(r.nextUrl.pathname)
+              ? 60
+              : 100),
         "Çok fazla istek. Bir dakika sonra tekrar deneyin.",
         429,
       );
@@ -128,32 +140,95 @@ export async function account(
   b: Input,
   uid: string,
   hash: string,
+  clientIp = "local",
 ) {
   const out = json({ ok: true });
-  if (a === "logout" || a === "disable" || a === "profile") {
+  const writeAudit = (actor: string | null, action: string, details: object) =>
+    q(
+      "insert into audit(uid,action,details) values($1,$2,$3)",
+      actor,
+      action,
+      sanitizeAudit(details),
+    );
+  if (
+    a === "logout" ||
+    a === "logoutAll" ||
+    a === "disable" ||
+    a === "profile" ||
+    a === "password"
+  ) {
     check(uid);
-    if (a === "profile")
+    if (a === "profile") {
       await q(
         "update users set name=$1,bio=$2 where id=$3",
         str(b.name, 80),
         b.bio ? str(b.bio) : "",
         uid,
       );
-    else {
-      if (a === "disable") {
-        check(
-          (
-            await q(
-              "update users set disabled=true where id=$1 and not admin returning id",
-              uid,
-            )
-          ).length,
-        );
-        await q("delete from tickets where uid=$1", uid);
-      }
-      await q("delete from tickets where hash=$1", hash);
-      out.cookies.delete("jam");
+      await writeAudit(uid, "profile", { target: uid });
+      return out;
     }
+    if (a === "password") {
+      const [u] = await q("select id,pass from users where id=$1", uid);
+      check(u, "Kullanıcı bulunamadı.", 404);
+      const current = str(b.currentPassword, 128);
+      const nextPass = z.string().trim().min(12).max(128).parse(b.password);
+      check(
+        nextPass !== current,
+        "Yeni parola mevcut paroladan farklı olmalı.",
+        400,
+      );
+      const hashedCurrent = String(
+        await password(current, u.pass.split(".")[0]),
+      );
+      check(
+        timingSafeEqual(Buffer.from(hashedCurrent), Buffer.from(u.pass)),
+        "Mevcut parola hatalı.",
+        401,
+      );
+      await q("update users set pass=$1 where id=$2", await password(nextPass), uid);
+      await q("delete from tickets where uid=$1 and kind='session'", uid);
+      const rotated = token();
+      await q(
+        "insert into tickets values($1,$2,'session',now()+interval '12 hours')",
+        digest(rotated),
+        uid,
+      );
+      out.cookies.set("jam", rotated, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure,
+        path: "/",
+        maxAge: 43200,
+      });
+      await writeAudit(uid, "password_change", {
+        target: uid,
+        sessionsRevoked: true,
+      });
+      return out;
+    }
+    if (a === "logoutAll") {
+      await q("delete from tickets where uid=$1 and kind='session'", uid);
+      out.cookies.delete("jam");
+      await writeAudit(uid, "logout_all", { target: uid });
+      return out;
+    }
+    if (a === "disable") {
+      check(
+        (
+          await q(
+            "update users set disabled=true where id=$1 and not admin returning id",
+            uid,
+          )
+        ).length,
+      );
+      await q("delete from tickets where uid=$1", uid);
+      await writeAudit(uid, "disable", { target: uid, self: true });
+    } else {
+      await writeAudit(uid, "logout", { target: uid });
+    }
+    await q("delete from tickets where hash=$1", hash);
+    out.cookies.delete("jam");
     return out;
   }
   const secret = token();
@@ -174,29 +249,61 @@ export async function account(
         "delete from tickets where uid=$1 and kind in ('session','reset')",
         t.uid,
       );
-    } else await q("update users set active=true where id=$1", t.uid);
+      await writeAudit(t.uid, "password_reset", { target: t.uid });
+    } else {
+      await q("update users set active=true where id=$1", t.uid);
+      await writeAudit(t.uid, "activate", { target: t.uid });
+    }
     return out;
   }
   const email = z.email().max(254).parse(b.email?.trim().toLowerCase());
   if (a === "login") {
+    const failKey = digest("login_fail:" + email);
+    const [failRow] = await q(
+      "select n,until_at from limits where key=$1 and until_at>now()",
+      failKey,
+    );
+    check(
+      !failRow || failRow.n < 5,
+      "Çok fazla başarısız giriş denemesi. 15 dakika sonra tekrar deneyin.",
+      429,
+    );
     const [u] = await q("select * from users where email=$1", email);
     if (!demo && email.endsWith("@example.test"))
       throw new Problem("Demo hesabı kapalı.", 403);
     const p = String(
       await password(str(b.password, 128), u?.pass.split(".")[0]),
     );
-    check(
-      u?.active &&
-        !u.disabled &&
-        timingSafeEqual(Buffer.from(p), Buffer.from(u.pass)),
-      "Giriş bilgilerini veya hesap aktivasyonunu kontrol edin.",
-      401,
-    );
+    const validLogin =
+      !!u?.active &&
+      !u.disabled &&
+      !u.anonymized &&
+      timingSafeEqual(Buffer.from(p), Buffer.from(u.pass));
+    if (!validLogin) {
+      await recordOutsideTx(
+        "insert into limits values($1,1,now()+interval '15 minutes') on conflict(key) do update set n=case when limits.until_at<now() then 1 else limits.n+1 end,until_at=case when limits.until_at<now() then excluded.until_at else limits.until_at end",
+        failKey,
+      );
+      await recordOutsideTx(
+        "insert into audit(uid,action,details) values($1,'login_failed',$2)",
+        u?.id || null,
+        sanitizeAudit({
+          emailDomain: email.split("@")[1] || "",
+          ipHash: digest(clientIp).slice(0, 12),
+        }),
+      );
+      throw new Problem(
+        "Giriş bilgilerini veya hesap aktivasyonunu kontrol edin.",
+        401,
+      );
+    }
+    await q("delete from limits where key=$1", failKey);
     await q(
       "insert into tickets values($1,$2,'session',now()+interval '12 hours')",
       digest(secret),
       u.id,
     );
+    await writeAudit(u.id, "login", { target: u.id });
     out.cookies.set("jam", secret, {
       httpOnly: true,
       sameSite: "lax",
@@ -237,6 +344,7 @@ export async function account(
         "=" +
         secret,
     );
+    await writeAudit(u.id, reg ? "register" : "forgot", { target: u.id });
   }
   return out;
 }

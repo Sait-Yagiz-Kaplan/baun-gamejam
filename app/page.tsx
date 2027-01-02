@@ -54,6 +54,7 @@ type State = {
   staff: boolean;
   member: boolean;
   judge: boolean;
+  effectiveRoles?: string[];
   events: EventInfo[];
   ev: EventInfo;
   u: Dict;
@@ -109,6 +110,8 @@ const fields: Dict = {
   email: "E-posta",
   name: "Ad soyad",
   password: "Parola",
+  currentPassword: "Mevcut parola",
+  decision: "Doğrulama kararı",
   school: "Üniversite",
   department: "Bölüm",
   student: "Öğrenci numarası",
@@ -342,7 +345,10 @@ export default function Page() {
     if (
       [
         "disable",
+        "logoutAll",
         "access",
+        "anonymize",
+        "retention",
         "unassign",
         "decide",
         "final",
@@ -367,9 +373,9 @@ export default function Page() {
       if (a === "verifyDoc") {
         const x = await api("verify?id=" + encodeURIComponent(b.id));
         say(
-          x.details.name +
+          (x.holder || x.details?.holder || "Sahip") +
             " · " +
-            x.details.event +
+            (x.event || x.details?.event || "") +
             " · " +
             (x.revoked ? "İptal edildi" : "Geçerli"),
         );
@@ -459,7 +465,7 @@ export default function Page() {
         else navigate("Panelim");
         return;
       }
-      if (["logout", "disable"].includes(a)) {
+      if (["logout", "logoutAll", "disable"].includes(a)) {
         location.href = addr("Ana sayfa");
         return;
       }
@@ -518,8 +524,10 @@ export default function Page() {
             val = defaults[k] ?? "",
             type = dtKeys.includes(k)
               ? "datetime-local"
-              : ["email", "password", "color"].includes(k)
-                ? k
+              : ["email", "password", "currentPassword", "color"].includes(k)
+                ? k === "currentPassword"
+                  ? "password"
+                  : k
                 : [
                       "github",
                       "repo",
@@ -905,10 +913,11 @@ export default function Page() {
               </p>
               <h3>{l.title}</h3>
               <p>
-                {d.roles
-                  .filter((x) => [l.teacher, l.helper].includes(x.uid))
-                  .map((x) => x.name)
-                  .join(" · ")}
+                {[l.teacher_name, l.helper_name].filter(Boolean).join(" · ") ||
+                  d.roles
+                    .filter((x) => [l.teacher, l.helper].includes(x.uid))
+                    .map((x) => x.name)
+                    .join(" · ")}
               </p>
               {l.material && <a href={l.material}>Materyali aç</a>}
               {member && (
@@ -1163,8 +1172,10 @@ export default function Page() {
         <>
           <h3>{ev.title} başvuru formu</h3>
           <p>
-            {u.email} · Üniversite adresiniz veya öğrenci belgeniz organizatör
-            tarafından incelenir.
+            {u.email} · Yalnızca BAÜN (@ogr.balikesir.edu.tr /
+            @balikesir.edu.tr) e-posta adresi ile başvuru alınır. OBS
+            entegrasyonu yoktur; öğrencilik durumu transkript PDF belgesi
+            üzerinden organizatör tarafından manuel doğrulanır.
           </p>
           {form("apply", "Başvuruyu gönder", [
             "school",
@@ -1185,7 +1196,10 @@ export default function Page() {
         <>
           <h2>Merhaba, {u.name.split(" ")[0]}</h2>
           <p>
-            {[...ev.roles, u.admin ? "Sistem yöneticisi" : "", me?.state || ""]
+            {(d.effectiveRoles && d.effectiveRoles.length
+              ? d.effectiveRoles
+              : [...ev.roles, u.admin ? "Sistem yöneticisi" : "", me?.state || ""]
+            )
               .filter(Boolean)
               .join(" · ")}
           </p>
@@ -1218,7 +1232,17 @@ export default function Page() {
         <>
           <p>{u.email}</p>
           {form("profile", "Güncelle", ["name", "bio?"], {}, u)}
-          {!u.admin && form("disable", "Hesabımı pasifleştir")}
+          {section(
+            "Parola değiştir",
+            form("password", "Parolayı güncelle", [
+              "currentPassword",
+              "password",
+            ]),
+          )}
+          <div className="row">
+            {form("logoutAll", "Tüm oturumları kapat")}
+            {!u.admin && form("disable", "Hesabımı pasifleştir")}
+          </div>
         </>
       );
     if (tab === "Bildirimler")
@@ -1450,14 +1474,20 @@ export default function Page() {
     if (tab === "Hesaplar" && u.admin)
       return (
         <>
+          {form("retention", "Süresi dolan kayıtları temizle")}
           {find}
           {d.users.filter(matches).map((x) => (
             <div className="line" key={x.id}>
-              {x.name} · {x.email}
-              {x.id !== u.id &&
-                form("access", x.disabled ? "Etkinleştir" : "Pasifleştir", [], {
-                  uid: x.id,
-                })}
+              {x.name} · {x.email} {x.anonymized ? "· Anonimleştirildi" : ""}
+              {x.id !== u.id && !x.anonymized && (
+                <div className="row">
+                  {form("access", x.disabled ? "Etkinleştir" : "Pasifleştir", [], {
+                    uid: x.id,
+                  })}
+                  {x.disabled &&
+                    form("anonymize", "Anonimleştir", [], { uid: x.id })}
+                </div>
+              )}
             </div>
           ))}
         </>
@@ -1538,9 +1568,14 @@ export default function Page() {
                 <>
                   <p>
                     {x.email} ·{" "}
-                    {x.info.academic ? "Akademik adres" : "Manuel kontrol"} ·{" "}
-                    {x.rejected} eski ret · %{attendance(x.uid)} devam
+                    {x.info.baunEmail
+                      ? "BAÜN e-postası"
+                      : "Kurumsal dışı / Manuel kontrol"}{" "}
+                    · Durum: {x.verification_status || "Beklemede"} (
+                    {x.verification_method || "manual_pending"}) · {x.rejected}{" "}
+                    eski ret · %{attendance(x.uid)} devam
                   </p>
+                  {x.verification_note && <p>Doğrulama notu: {x.verification_note}</p>}
                   <p>
                     {x.info.school} · {x.info.department} · {x.info.student} ·{" "}
                     {x.info.skill}
@@ -1558,11 +1593,15 @@ export default function Page() {
                   {active && (
                     <>
                       {x.verified ? (
-                        <p>Doğrulandı</p>
+                        <p>Doğrulandı ({x.verification_method || "manuel"})</p>
                       ) : (
-                        form("verify", "Öğrenciliği doğrula", [], {
-                          uid: x.uid,
-                        })
+                        form(
+                          "verify",
+                          "Öğrencilik doğrulama kararı",
+                          [["decision", ["Onay", "Red"]], "note?"],
+                          { uid: x.uid },
+                          { decision: "Onay" },
+                        )
                       )}
                       <p>{cfg.criteria}</p>
                       {form("review", "Puanla", ["marks"], { uid: x.uid })}

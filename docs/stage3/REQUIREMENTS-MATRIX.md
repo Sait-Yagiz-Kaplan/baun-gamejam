@@ -10,12 +10,12 @@
 
 | Unique ID | Şartname ID | Grup | Atomik Gereksinim | Aşama 2 Durum | Aşama 3 Durum | Kanıt / Commit / Test | Rubrik |
 |---|---|---|---|---|---|---|---|
-| R001 | 01.a | G1 | Sistem yöneticisi hesabı ve hesap etkinleştirme/pasifleştirme | Kısmi | Kısmi | `lib/core.ts:125–234`; `lib/actions.ts:35–48`; `db/001.sql:1` | F kullanıcı |
-| R002 | 01.b | G1 | Organizatör, eğitmen, yardımcı, jüri ve mentor rolleri | Kısmi | Kısmi | `db/001.sql:5`; `lib/actions.ts:209–229`; `app/page.tsx` rol panelleri | F kullanıcı, G rol |
-| R003 | 01.c | G1 | Tek kişide birden çok rol | Tamamlandı | Tamamlandı | `roles` birincil anahtarı `(e,uid,role)`; API rol ekleme/kaldırma | F kullanıcı |
-| R004 | 01.d | G1 | Etkinliğe kapsamlı yetki ve birden çok organizatör | Kısmi | Kısmi | `db/001.sql:5`; `lib/actions.ts:209–229`; yetki kontrolleri `actions.ts` | F kullanıcı, G rol |
-| R005 | 01.e | G1 | Profil güncelleme ve parola değiştirme/sıfırlama | Kısmi | Kısmi | `lib/core.ts:125–234`; `app/page.tsx` Profil | F kullanıcı |
-| R006 | 01.f | G1 | Hesap açma, etkinleştirme ve oturum iptali | Kısmi | Kısmi | `lib/core.ts:125–234`; `db/001.sql:2`; test kaynakları `tests/api.spec.ts:254–290` | F kullanıcı, G kimlik |
+| R001 | 01.a | G1 | Sistem yöneticisi hesabı ve hesap etkinleştirme/pasifleştirme | Kısmi | Tamamlandı | G1: access before/after audit + self disable audit; tests/group1-compliance.spec.ts G1-04 | F kullanıcı |
+| R002 | 01.b | G1 | Organizatör, eğitmen, yardımcı, jüri ve mentor rolleri | Kısmi | Tamamlandı | G1: 8 rol effectiveRoles ile /api/state ve Panelim arayüzünde; G1-02 | F kullanıcı, G rol |
+| R003 | 01.c | G1 | Tek kişide birden çok rol | Tamamlandı | Tamamlandı | G1: Çoklu rol (Organizatör+Eğitmen) gerçek DB/API testi G1-04 | F kullanıcı |
+| R004 | 01.d | G1 | Etkinliğe kapsamlı yetki ve birden çok organizatör | Kısmi | Tamamlandı | G1: Etkinlik bazlı çoklu organizatör + çapraz etkinlik 403 izolasyonu G1-04 | F kullanıcı, G rol |
+| R005 | 01.e | G1 | Profil güncelleme ve parola değiştirme/sıfırlama | Kısmi | Tamamlandı | G1: Profil + POST /api/password (oturum rotasyonu) + tek kullanımlık reset; G1-03 | F kullanıcı |
+| R006 | 01.f | G1 | Hesap açma, etkinleştirme ve oturum iptali | Kısmi | Kısmi | G1: logoutAll + audit eklendi (G1-03); yerel SMTP retry kanıtı G4 kapsamında | F kullanıcı, G kimlik |
 | R007 | 02.a | G5 | Etkinlik oluşturma, taslak/yayın/arşiv ve aynı yıl birden fazla etkinlik | Kısmi | Kısmi | `db/001.sql:4`; `lib/actions.ts:132–206`; `scripts/db.mjs` üç sentetik etkinlik | F etkinlik |
 | R008 | 02.b | G5 | Önceki ayarları kopyalama | Tamamlandı | Tamamlandı | `lib/actions.ts:132–140`; `tests/flows.spec.ts`; targeted kabul 20 | F etkinlik |
 | R009 | 02.c | G5 | Etkinlik başlık, yıl, açıklama, yer, iletişim ve kuralları | Kısmi | Kısmi | `lib/actions.ts:145–163`; `app/page.tsx` `evFields` | F etkinlik |
@@ -28,7 +28,7 @@
 | R016 | 03.b | G2 | Fakülte/yüksekokul, bölüm, sınıf, GNO ve kategori | Hatalı | Hatalı | `app/page.tsx` başvuru alanları; `lib/actions.ts:238–249` | F başvuru |
 | R017 | 03.c | G2 | Transkript PDF, en fazla 10 MB | Hatalı | Hatalı | `lib/files.ts:32–33` `size <= 15 * 1024 * 1024`; targeted supplemental 10 MiB+1 invalid bytes returned 415 | F başvuru, G dosya |
 | R018 | 03.d | G2 | GitHub, portfolyo, deneyim/teknoloji ve motivasyon alanları | Kısmi | Kısmi | `app/page.tsx` alanlar; `lib/actions.ts:238–249` | F başvuru |
-| R019 | 03.e | G1 | Yalnız BAÜN öğrencisi olma ve üniversite e-postası doğrulama | Hatalı | Hatalı | `lib/actions.ts:250`; `app/page.tsx` başvuru bilgi metni | F başvuru, G kimlik |
+| R019 | 03.e | G1 | Yalnız BAÜN öğrencisi olma ve üniversite e-postası doğrulama | Hatalı | Tamamlandı | G1: Yalnız BAÜN domain (@ogr.balikesir.edu.tr/@balikesir.edu.tr; DEMO=1 sentetik .test), 9-12 hane öğrenci no, transkritsiz verify 409, manuel onay/ret kaydı (OBS yok); G1-01. Canlı kurumsal posta teslimi üretim ortamı gerektirir | F başvuru, G kimlik |
 | R020 | 03.f | G2 | OBS yok varsayımı ve fakülte/bölüm listeleri | Kısmi | Kısmi | `lib/actions.ts:238–249`; başvuru `school`, `department` serbest metin | F başvuru, A yapılandırma |
 | R021 | 03.g | G2 | Dinamik alan/zorunluluk ayarı | Kısmi | Kısmi | `config.questions`; `app/page.tsx` `dynamic()`; `lib/actions.ts:244–249` | F başvuru, A yapılandırma |
 | R022 | 03.h | G2 | Mükerrer başvuru engeli | Tamamlandı | Tamamlandı | `db/001.sql:8` PK `(e,uid)`; API test 04; targeted 01 | F başvuru, A bütünlük |
@@ -98,7 +98,7 @@
 | R086 | 16.a | G4 | Katılımcı/eğitmen/yardımcı/jüri/ödül belgeleri | Hatalı | Hatalı | `actions.ts:745–767`; `certificates`; `app/page.tsx` Belgeler | F belge |
 | R087 | 16.b | G4 | Etkinlik şablonu ve PDF üretimi | Kısmi | Kısmi | `lib/files.ts` `document()`; `config.certificate` | F belge |
 | R088 | 16.c | G4 | Devam/katılım koşuluna göre otomatik tanımlama | Kısmi | Kısmi | `actions.ts:745–767`; manuel UI “Sertifika oluştur” | F belge |
-| R089 | 16.d | G1 | Benzersiz doğrulama, iptal ve geçmiş belge | Kısmi | Kısmi | UUID PK; `valid_cert`; verify/PDF route; targeted 22 | F belge, G veri |
+| R089 | 16.d | G1 | Benzersiz doğrulama, iptal ve geçmiş belge | Kısmi | Kısmi | G1: GET /api/verify anonimde maskelenmiş holder (G1-02); tam belge rol/QR akışı G4 | F belge, G veri |
 | R090 | 17.a | G5 | Sponsor adı/logo/link/kategori/nakdi/ayni destek | Kısmi | Kısmi | `actions.ts` sponsor/entries; UI Organizasyon | F bütçe |
 | R091 | 17.b | G5 | Bütçe, gelir/gider ve harcama kategorileri | Kısmi | Kısmi | `actions.ts` income/expense/food; `read.ts` metrics | F bütçe/rapor |
 | R092 | 17.c | G5 | Eğitmen maliyetlerini bütçeye yansıtma | Kısmi | Kısmi | `read.ts` fees; UI bakiye | F bütçe |
@@ -108,7 +108,7 @@
 | R096 | 18.b | G5 | Katılımcı/takım/rol/sponsor/eğitim/tema/oyun/kazanan geçmişi | Kısmi | Kısmi | `read.ts`; `db/001.sql`; UI arşiv | F arşiv |
 | R097 | 18.c | G5 | Yıllara göre arama/filtre | Kısmi | Kısmi | `app/page.tsx` Arşiv `find` JSON filtreleme | F arşiv |
 | R098 | 18.d | G5 | Yeni etkinlik eski kayıtları değiştirmemeli | Tamamlandı | Tamamlandı | `copy` yeni `events` satırı; targeted kabul 20 DB kanıtı | F arşiv, A bütünlük |
-| R099 | 18.e | G1 | Gizli/kişisel veri genel arşivde yayınlanmamalı | Kısmi | Kısmi | `read.ts` erişim filtreleri, `files.ts` download sahipliği | G kişisel veri |
+| R099 | 18.e | G1 | Gizli/kişisel veri genel arşivde yayınlanmamalı | Kısmi | Tamamlandı | G1: Anonim /api/verify maskeleme, /api/state roles UID ve anonim lesson UID gizleme; G1-02 | G kişisel veri |
 | R100 | 19.a | G5 | Başvuru/kabul-ret/fakülte-bölüm-sınıf/kategori raporu | Kısmi | Kısmi | `read.ts` metrics; `app/page.tsx` CSV/Excel | F rapor |
 | R101 | 19.b | G5 | Tekrar başvuru, devam ve eğitim saati | Kısmi | Kısmi | `read.ts` rejected/minutes; UI aday ve panel | F rapor |
 | R102 | 19.c | G5 | Hakediş, takım teslimi, jüri ilerlemesi, sonuç ve bütçe | Kısmi | Kısmi | `read.ts` `metrics`; UI Organizasyon | F rapor |
@@ -123,11 +123,11 @@
 | R111 | 21.e | G6 | İlişkisel normalizasyon, ER, anahtar/index/kısıt | Kısmi | Kısmi | `db/001.sql`, `db/002.sql` | A veri |
 | R112 | 21.f | G6 | Mükerrer DB seviyesinde engel ve kritik transaction | Tamamlandı | Tamamlandı | `applications` PK, unique indexler; `lib/core.ts` begin/commit; migration | A bütünlük |
 | R113 | 21.g | G6 | Eşzamanlılık kontrolü, migration, örnek veri, backup/restore | Kısmi | Kısmi | capacity trigger, unique indexes; targeted invite/vote races; `scripts/db.mjs`; README backup | A concurrency |
-| R114 | 22.a | G1 | Güvenli kimlik doğrulama/parola özeti | Kısmi | Kısmi | `packages/domain/index.mjs` scrypt; core login; coordinator organizer login | G kimlik |
-| R115 | 22.b | G1 | Güvenli oturum, iptal, süre ve cookie | Kısmi | Kısmi | `tickets`, `core.ts`; API test 02,03; coordinator suite | G kimlik |
-| R116 | 22.c | G1 | Tek kullanımlık süreli reset/aktivasyon | Tamamlandı | Tamamlandı | `core.ts:125–234`; API test 24; targeted 05 | G kimlik |
-| R117 | 22.d | G1 | Rol, etkinlik ve kaynak sahipliği sunucu tarafında | Kısmi | Kısmi | `actions.ts`; `read.ts`; `files.ts`; targeted 06/07/14/18 | G yetki |
-| R118 | 22.e | G1 | Başarısız giriş hız sınırlaması | Kısmi | Kısmi | `core.ts`; `tests/flows.spec.ts`; coordinator 36/36 | G kimlik/web |
+| R114 | 22.a | G1 | Güvenli kimlik doğrulama/parola özeti | Kısmi | Tamamlandı | G1: Scrypt + timingSafeEqual + parola değiştirme/sıfırlama; unit + G1-03 | G kimlik |
+| R115 | 22.b | G1 | Güvenli oturum, iptal, süre ve cookie | Kısmi | Tamamlandı | G1: HttpOnly/SameSite/Secure cookie, logout, logoutAll, parola değişiminde oturum iptali; API 02 + G1-03 | G kimlik |
+| R116 | 22.c | G1 | Tek kullanımlık süreli reset/aktivasyon | Tamamlandı | Tamamlandı | G1: Tek kullanımlık süreli aktivasyon/reset; API 24 | G kimlik |
+| R117 | 22.d | G1 | Rol, etkinlik ve kaynak sahipliği sunucu tarafında | Kısmi | Kısmi | G1: Çapraz etkinlik organizatör izolasyonu doğrulandı (G1-04); tam IDOR matrisi G6 | G yetki |
+| R118 | 22.e | G1 | Başarısız giriş hız sınırlaması | Kısmi | Tamamlandı | G1: Hesap bazlı 5 başarısız giriş/15dk kilidi (tx dışı kalıcı) + audit; G1-03 | G kimlik/web |
 | R119 | 23.a | G6 | SQL injection | Kısmi | Kısmi | `lib/actions.ts`, `read.ts` parameterized query helper `core.ts` | G API |
 | R120 | 23.b | G6 | XSS/CSRF/IDOR-BOLA | Kısmi | Kısmi | React render; `core.ts` Origin + `x-jam`; API 02/03; targeted 06/07/14/18 | G web |
 | R121 | 23.c | G6 | İstemci/sunucu doğrulaması, API rate limit | Kısmi | Kısmi | `zod` helpers `core.ts`; `actions.ts`; `core.ts:56–120` | G web |
@@ -138,9 +138,9 @@
 | R126 | 24.b | G6 | Güvenli dosya adı, zararlı taraması ve kota | Kısmi | Kısmi | random UUID temp path; Defender/clamd `files.ts`; targeted 19 | G dosya |
 | R127 | 24.c | G6 | Özel/genel dosya ayrımı, transkript sahiplik erişimi | Kısmi | Kısmi | `files.ts` download; `applications.transcript` FK; targeted 06/19 | G dosya/veri |
 | R128 | 24.d | G6 | Oyun dosyası ana uygulamada çalışmamalı; HTML5 izolasyonu | Kısmi | Kısmi | `scripts/player.mjs`; iframe sandbox; coordinator browser test 29 | G dosya |
-| R129 | 24.e | G1 | Öğrenci no/iletişim/transkript/ücret verisinin korunması | Kısmi | Kısmi | `read.ts`; `files.ts`; `payments`; audit | G kişisel veri |
-| R130 | 24.f | G1 | Medya görünürlük izinleri ve loglarda sır bulunmaması | Kısmi | Kısmi | `read.ts` visibility; `actions.ts` audit; worker private mail temizleme | G kişisel veri |
-| R131 | 24.g | G1 | Veri saklama/silme ve testlerde sentetik veri | Kısmi | Kısmi | README demo/test; `scripts/db.mjs` `example.test` sentetikler | G kişisel veri |
+| R129 | 24.e | G1 | Öğrenci no/iletişim/transkript/ücret verisinin korunması | Kısmi | Tamamlandı | G1: Transkript/kişisel veri koruması + admin retention/anonymize işlemleri; G1-04 | G kişisel veri |
+| R130 | 24.f | G1 | Medya görünürlük izinleri ve loglarda sır bulunmaması | Kısmi | Tamamlandı | G1: sanitizeAudit tüm parola/token/secret/qr anahtarlarını temizler; unit + G1-03 | G kişisel veri |
+| R131 | 24.g | G1 | Veri saklama/silme ve testlerde sentetik veri | Kısmi | Tamamlandı | G1: Yalnız sentetik demo verileri + admin retention/anonymize politikası; G1-04 | G kişisel veri |
 | R132 | 25.a | G7 | Modern/özgün, rol tabanlı, tutarlı tasarım | Kısmi | Kısmi | `app/page.tsx`; `app/globals.css`; screenshot dosyaları | UI tasarım/kullanım |
 | R133 | 25.b | G7 | Form hata/başarı/yükleniyor/boş durumları ve kritik onay | Kısmi | Kısmi | `app/page.tsx` `send`, toast, skeleton, empty states, confirm | UI kullanım |
 | R134 | 25.c | G7 | Klavye, kontrast, etiket ve erişilebilir form | Kısmi | Kısmi | label/input; `:focus-visible`; aria-label/alert `page.tsx`, CSS | UI erişim |

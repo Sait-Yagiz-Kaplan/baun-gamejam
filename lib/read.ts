@@ -37,9 +37,21 @@ export async function read(
       )
     : [];
   const users = u.admin
-    ? await q("select id,email,name,disabled from users order by name")
+    ? await q("select id,email,name,disabled,anonymized from users order by name")
     : [];
-  if (!ev) return json({ demo, events, users, inbox, u });
+  if (!ev)
+    return json({
+      demo,
+      events,
+      users,
+      inbox,
+      u,
+      effectiveRoles: uid
+        ? u.admin
+          ? ["Sistem yöneticisi"]
+          : ["Başvuru sahibi"]
+        : ["Ziyaretçi"],
+    });
   const e = id(ev.id),
     org = !!u.admin || ev.roles.includes("Organizatör"),
     judge = ev.roles.includes("Jüri");
@@ -68,15 +80,38 @@ export async function read(
           uid,
         )
       : [];
-  const roles = await q(
-    "select role,name,uid from roles join users on users.id=uid where e=$1",
-    e,
-  );
+  const roles =
+    org || staff
+      ? await q(
+          "select role,name,uid from roles join users on users.id=uid where e=$1",
+          e,
+        )
+      : await q(
+          "select role,name from roles join users on users.id=uid where e=$1",
+          e,
+        );
   const lessons = await q(
-    "select id,title,at,minutes,teacher,helper,case when $2 then material end material from lessons where e=$1 order by at",
+    `select l.id,l.title,l.at,l.minutes,
+     case when $2 then l.teacher end teacher,
+     case when $2 then l.helper end helper,
+     t.name teacher_name,
+     h.name helper_name,
+     case when $2 then l.material end material
+     from lessons l
+     join users t on t.id=l.teacher
+     left join users h on h.id=l.helper
+     where l.e=$1 order by l.at`,
     e,
     member || staff,
   );
+  const effectiveRoles = !uid
+    ? ["Ziyaretçi"]
+    : [
+        ...(u.admin ? ["Sistem yöneticisi"] : []),
+        ...ev.roles,
+        ...(member ? ["Katılımcı"] : me ? ["Başvuru sahibi"] : []),
+      ];
+  if (uid && !effectiveRoles.length) effectiveRoles.push("Başvuru sahibi");
   const attendance = await q(
     "select a.* from attendance a join lessons l on l.id=a.lesson where a.e=$1 and ($2 or a.uid=$3 or (l.teacher=$3 and exists(select 1 from roles where e=a.e and uid=$3 and role='Eğitmen')) or (l.helper=$3 and exists(select 1 from roles where e=a.e and uid=$3 and role='Yardımcı')))",
     e,
@@ -149,6 +184,7 @@ export async function read(
     users,
     inbox,
     u,
+    effectiveRoles,
     ev,
     org,
     staff,

@@ -1,8 +1,9 @@
 import { NextRequest } from "next/server";
-import { account, run, check, json, id } from "../../../lib/core";
+import { account, run, check, json, id, env } from "../../../lib/core";
 import { mutate } from "../../../lib/actions";
 import { read } from "../../../lib/read";
 import { upload, download, document } from "../../../lib/files";
+import { maskName } from "../../../packages/domain/index.mjs";
 type Context = { params: Promise<{ action: string }> };
 export async function GET(r: NextRequest, { params }: Context) {
   const { action } = await params,
@@ -16,12 +17,38 @@ export async function GET(r: NextRequest, { params }: Context) {
         id(p.get("id")),
       );
       check(row, "Belge bulunamadı.", 404);
-      if (action === "verify")
+      if (action === "verify") {
+        const isPrivileged =
+          !!u.id &&
+          (!!u.admin ||
+            u.id === row.uid ||
+            !!(
+              await q(
+                "select 1 from roles where e=$1 and uid=$2 and role='Organizatör'",
+                row.e,
+                u.id,
+              )
+            ).length);
+        const holder = isPrivileged
+          ? row.details.name
+          : maskName(row.details.name);
         return json({
-          details: row.details,
-          issued: row.issued,
+          id: row.id,
+          valid: !row.revoked,
           revoked: row.revoked,
+          issued: row.issued,
+          event: row.details.event,
+          title: row.details.title,
+          role: row.details.role || "Katılımcı",
+          holder,
+          details: {
+            title: row.details.title,
+            event: row.details.event,
+            role: row.details.role || "Katılımcı",
+            holder,
+          },
         });
+      }
       check(!row.revoked);
       return document(row.details.title, [
         "BAUN GameJam",
@@ -65,15 +92,24 @@ export async function POST(r: NextRequest, { params }: Context) {
       [
         "login",
         "logout",
+        "logoutAll",
         "register",
         "reset",
         "forgot",
         "activate",
         "disable",
         "profile",
+        "password",
       ].includes(action)
     )
-      return account(q, action, b, u.id, hash);
+      return account(
+        q,
+        action,
+        b,
+        u.id,
+        hash,
+        env.PROXY === "1" ? r.headers.get("x-real-ip") || "local" : "local",
+      );
     return mutate(q, u, action, b);
   });
 }

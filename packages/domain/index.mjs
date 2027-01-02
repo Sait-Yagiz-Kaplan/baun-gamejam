@@ -33,3 +33,48 @@ export function distribute(skills = [""], size = 4, random = Math.random) {
   const n = Math.ceil(order.length / size);
   return order.map(({ i }, j) => ({ i, team: (j % n) + 1 }));
 }
+export function isBaunEmail(
+  email = "",
+  allowSynthetic = false,
+  configuredDomains = "",
+) {
+  const cleaned = String(email || "").trim().toLowerCase();
+  const parts = cleaned.split("@");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
+  const domain = parts[1];
+  const base = (configuredDomains || "ogr.balikesir.edu.tr,balikesir.edu.tr")
+    .split(",")
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+  if (base.includes(domain)) return true;
+  if (
+    allowSynthetic &&
+    ["ogr.balikesir.edu.test", "balikesir.edu.test"].includes(domain)
+  )
+    return true;
+  return false;
+}
+export function isValidStudentNumber(value = "") {
+  return /^\d{9,12}$/.test(String(value || "").trim());
+}
+export function maskName(name = "") {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!parts.length) return "Doğrulanmış Sahip";
+  return parts.map((p) => p[0] + "***").join(" ");
+}
+export function sanitizeAudit(value = /** @type {unknown} */ ({})) {
+  if (value === null || value === undefined) return value;
+  if (Array.isArray(value)) return value.map((v) => sanitizeAudit(v));
+  if (typeof value === "object") {
+    const out = /** @type {Record<string, unknown>} */ ({});
+    for (const [k, v] of Object.entries(value)) {
+      if (/pass|secret|token|cookie|auth|^qr$/i.test(k)) continue;
+      out[k] = sanitizeAudit(v);
+    }
+    return out;
+  }
+  return value;
+}

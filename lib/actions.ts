@@ -9,12 +9,17 @@ import {
   stamp,
   json,
   Problem,
+  demo,
+  env,
 } from "./core";
 import {
   weighted,
   distribute,
   digest,
   token,
+  isBaunEmail,
+  isValidStudentNumber,
+  sanitizeAudit,
 } from "../packages/domain/index.mjs";
 import QRCode from "qrcode";
 export const criteria = (s: string) =>
@@ -39,15 +44,86 @@ export async function mutate(
   }
   if (a === "access") {
     check(u.admin);
-    await q(
-      "update users set disabled=not disabled where id=$1 and not admin",
-      id(b.uid),
+    const targetId = id(b.uid);
+    const [target] = await q(
+      "select id,disabled,admin,anonymized from users where id=$1",
+      targetId,
     );
-    await q("delete from tickets where uid=$1", b.uid);
+    check(target && !target.admin && !target.anonymized, "Kullanıcı değiştirilemez.", 409);
+    const [updated] = await q(
+      "update users set disabled=not disabled where id=$1 and not admin returning disabled",
+      targetId,
+    );
+    await q("delete from tickets where uid=$1", targetId);
     await q(
       "insert into audit(uid,action,details) values($1,'access',$2)",
       uid,
-      { target: b.uid },
+      sanitizeAudit({
+        target: targetId,
+        beforeDisabled: target.disabled,
+        afterDisabled: updated.disabled,
+      }),
+    );
+    return ok;
+  }
+  if (a === "retention") {
+    check(u.admin);
+    const purgedTickets = (
+      await q("delete from tickets where expires<now() returning hash")
+    ).length;
+    const purgedLimits = (
+      await q("delete from limits where until_at<now() returning key")
+    ).length;
+    const purgedPrivateMessages = (
+      await q(
+        "delete from messages where private and (sent or due<now()-interval '1 hour') returning id",
+      )
+    ).length;
+    await q(
+      "insert into audit(uid,action,details) values($1,'retention',$2)",
+      uid,
+      sanitizeAudit({ purgedTickets, purgedLimits, purgedPrivateMessages }),
+    );
+    return json({
+      ok: true,
+      purgedTickets,
+      purgedLimits,
+      purgedPrivateMessages,
+    });
+  }
+  if (a === "anonymize") {
+    check(u.admin);
+    const targetId = id(b.uid);
+    const [target] = await q(
+      "select id,disabled,admin,anonymized from users where id=$1",
+      targetId,
+    );
+    check(
+      target && !target.admin && target.disabled && !target.anonymized,
+      "Yalnızca pasifleştirilmiş yönetici dışı hesaplar anonimleştirilebilir.",
+      409,
+    );
+    const anonEmail = "anon-" + targetId + "@anonymized.invalid";
+    await q(
+      "update users set email=$1,name='Anonimleştirilmiş Kullanıcı',bio='',anonymized=true,active=false,disabled=true where id=$2",
+      anonEmail,
+      targetId,
+    );
+    await q("delete from tickets where uid=$1", targetId);
+    const transcripts = await q(
+      "select transcript from applications where uid=$1 and transcript is not null",
+      targetId,
+    );
+    await q(
+      "update applications set transcript=null, info=jsonb_build_object('anonymized',true,'skill',coalesce(info->>'skill',''),'category',coalesce(info->>'category','')) where uid=$1",
+      targetId,
+    );
+    for (const row of transcripts)
+      await q("delete from files where id=$1 and uid=$2", row.transcript, targetId);
+    await q(
+      "insert into audit(uid,action,details) values($1,'anonymize',$2)",
+      uid,
+      sanitizeAudit({ target: targetId, transcriptsDeleted: transcripts.length }),
     );
     return ok;
   }
@@ -237,17 +313,33 @@ export async function mutate(
         "Başvuru alınmıyor.",
         409,
       );
+      check(
+        isBaunEmail(u.email, demo, env.BAUN_EMAIL_DOMAINS),
+        "Yalnızca Balıkesir Üniversitesi (@ogr.balikesir.edu.tr / @balikesir.edu.tr) e-posta adresi ile başvuru yapılabilir.",
+        403,
+      );
+      const studentNo = str(b.student, 40);
+      check(
+        isValidStudentNumber(studentNo),
+        "Geçerli bir BAÜN öğrenci numarası (9-12 rakam) girin.",
+        400,
+      );
       const info = {
         school: str(b.school),
         department: str(b.department),
-        student: str(b.student, 40),
+        student: studentNo,
         skill: str(b.skill),
         github: url(b.github),
         portfolio: url(b.portfolio),
         answers: String(c.questions)
           .split(",")
           .map((_, i) => str(b["q" + i], 1500)),
-        academic: /\.edu(\.tr)?$/i.test(u.email),
+        academic: true,
+        baunEmail: true,
+        baunDomainType: u.email.endsWith(".test")
+          ? "synthetic_demo"
+          : "institutional",
+        obsIntegration: false,
       };
       if (b.file)
         await one(
@@ -257,7 +349,7 @@ export async function mutate(
           id(b.file),
         );
       await q(
-        "insert into applications(e,uid,info,transcript) values($1,$2,$3,$4)",
+        "insert into applications(e,uid,info,transcript,verification_status,verification_method) values($1,$2,$3,$4,'Beklemede','manual_pending')",
         e,
         uid,
         info,
@@ -266,14 +358,59 @@ export async function mutate(
       await notify(uid, "Başvurunuz alındı.");
       break;
     }
-    case "verify":
+    case "verify": {
       check(org);
-      await one(
-        "update applications set verified=true where e=$1 and uid=$2 returning uid",
+      const targetUid = id(b.uid);
+      const decision = b.decision || "Onay";
+      check(["Onay", "Red"].includes(decision), "Geçersiz doğrulama kararı.", 400);
+      const appRow = await one(
+        "select a.*,u.email from applications a join users u on u.id=a.uid where a.e=$1 and a.uid=$2",
         e,
-        id(b.uid),
+        targetUid,
       );
+      const note = b.note
+        ? str(b.note, 300)
+        : decision === "Onay"
+          ? "BAÜN e-postası ve transkript organizatör tarafından manuel doğrulandı"
+          : "Öğrencilik kanıtı doğrulanamadı";
+      if (decision === "Onay") {
+        check(
+          appRow.transcript,
+          "Transkript PDF belgesi olmadan öğrencilik doğrulanamaz.",
+          409,
+        );
+        check(
+          isBaunEmail(appRow.email, demo, env.BAUN_EMAIL_DOMAINS),
+          "BAÜN kurumsal e-posta adresi olmadan doğrulama yapılamaz.",
+          409,
+        );
+        check(
+          isValidStudentNumber(appRow.info?.student || ""),
+          "Geçerli BAÜN öğrenci numarası olmadan doğrulama yapılamaz.",
+          409,
+        );
+        await q(
+          "update applications set verified=true,verification_status='Doğrulandı',verification_method='manual_evidence',verification_note=$3,verified_by=$4,verified_at=now() where e=$1 and uid=$2",
+          e,
+          targetUid,
+          note,
+          uid,
+        );
+      } else {
+        await q(
+          "update applications set verified=false,verification_status='Reddedildi',verification_method='manual_evidence',verification_note=$3,verified_by=$4,verified_at=now() where e=$1 and uid=$2",
+          e,
+          targetUid,
+          note,
+          uid,
+        );
+        await notify(targetUid, "Öğrencilik doğrulaması reddedildi · " + note);
+      }
+      detail.decision = decision;
+      detail.method = "manual_evidence";
+      detail.note = note;
       break;
+    }
     case "review":
       check(org && uid !== b.uid);
       await q(
@@ -781,7 +918,7 @@ export async function mutate(
     uid,
     e,
     a,
-    detail,
+    sanitizeAudit(detail),
   );
   return ok;
 }

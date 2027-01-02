@@ -22,14 +22,29 @@ let e: string,
   g: string,
   ada: string,
   app: string;
+const samplePdf = Buffer.from(
+  "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n",
+);
 test.beforeAll(async () => {
   await db.connect();
-  for (const who of ["org", "efe", "juri", "aday", "ada", "egitmen", "anon"]) {
+  for (const who of [
+    "org",
+    "efe",
+    "juri",
+    "aday",
+    "ada",
+    "egitmen",
+    "ogrenci",
+    "anon",
+  ]) {
     contexts[who] = await request.newContext({ baseURL });
     if (who !== "anon")
       expect(
         await post(who, "login", {
-          email: who + "@example.test",
+          email:
+            who === "ogrenci"
+              ? "ogrenci@ogr.balikesir.edu.test"
+              : who + "@example.test",
           password: process.env.DEMO_PASSWORD!,
         }),
       ).toBe(200);
@@ -39,7 +54,7 @@ test.beforeAll(async () => {
   const jam = await state("efe", j);
   uid = jam.u.id;
   ada = (await state("ada")).u.id;
-  app = (await state("aday")).u.id;
+  app = (await state("ogrenci")).u.id;
   l = jam.lessons[0].id;
   teacher = jam.lessons[0].teacher;
   g = jam.games[0].id;
@@ -68,13 +83,20 @@ test("03 Anonim ve yanlış role kapalı işlemler", async () => {
   expect((await state("efe")).apps).toHaveLength(0);
 });
 test("04 Başvuru yarışı ve mükerrer kayıt", async () => {
+  const up = await contexts.ogrenci.post("/api/upload?e=" + e, {
+    headers: { ...headers, "content-type": "application/pdf" },
+    data: samplePdf,
+  });
+  expect(up.status()).toBe(200);
+  const { id: file } = await up.json();
   const send = () =>
-    post("aday", "apply", {
+    post("ogrenci", "apply", {
       e,
-      school: "BAÜN",
-      department: "SE",
-      student: "012",
+      school: "Balıkesir Üniversitesi",
+      department: "Bilgisayar Mühendisliği",
+      student: "202413709012",
       skill: "Sanat",
+      file,
       q0: "Oyun",
     });
   expect((await Promise.all([send(), send()])).sort()).toEqual([200, 409]);
@@ -112,8 +134,8 @@ test("08 Yedek daveti ve onay", async () => {
     }),
   ).toBe(200);
   await schedule(db);
-  expect((await state("aday")).me.state).toBe("Davet");
-  expect(await post("aday", "accept", { e })).toBe(200);
+  expect((await state("ogrenci")).me.state).toBe("Davet");
+  expect(await post("ogrenci", "accept", { e })).toBe(200);
 });
 test("09 QR geçerliliği, mükerrer yoklama ve süre", async () => {
   const { link } = await (

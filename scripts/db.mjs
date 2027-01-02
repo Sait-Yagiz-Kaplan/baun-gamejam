@@ -41,41 +41,30 @@ try {
       throw Error("Yerel demo ayarlarını kontrol edin");
     if (!(await q("select id from users limit 1"))) {
       const people = [
-        "admin",
-        "org",
-        "juri",
-        "egitmen",
-        "asistan",
-        "aday",
-        "efe",
-        "ada",
-        "cem",
-        "deniz",
-        "ece",
-        "can",
+        ["admin@example.test", "Sistem Yöneticisi", true],
+        ["org@example.test", "Ekin Güneş", false],
+        ["juri@example.test", "Defne Kaya", false],
+        ["egitmen@example.test", "Umut Yıldız", false],
+        ["asistan@example.test", "Yağmur Ak", false],
+        ["aday@example.test", "Mert Eren", false],
+        ["efe@example.test", "Efe Aslan", false],
+        ["ada@example.test", "Ada Tan", false],
+        ["cem@example.test", "Cem Işık", false],
+        ["deniz@example.test", "Deniz Çınar", false],
+        ["ece@example.test", "Ece Yaz", false],
+        ["can@example.test", "Can Çelik", false],
+        ["ogrenci@ogr.balikesir.edu.test", "Selin Kaya", false],
+        ["ogrenci2@ogr.balikesir.edu.test", "Kerem Demir", false],
       ];
       const u = [];
-      for (const [i, a] of people.entries())
+      for (const [email, fullName, isAdmin] of people)
         u.push(
           await q(
             "insert into users(email,name,pass,active,admin) values($1,$2,$3,true,$4) returning id",
-            a + "@example.test",
-            [
-              "Sistem Yöneticisi",
-              "Ekin Güneş",
-              "Defne Kaya",
-              "Umut Yıldız",
-              "Yağmur Ak",
-              "Mert Eren",
-              "Efe Aslan",
-              "Ada Tan",
-              "Cem Işık",
-              "Deniz Çınar",
-              "Ece Yaz",
-              "Can Çelik",
-            ][i],
+            email,
+            fullName,
             await password(env.DEMO_PASSWORD),
-            !i,
+            isAdmin,
           ),
         );
       const now = Date.now(),
@@ -130,15 +119,19 @@ try {
                 ["Orbit", "Gece Vardiyası", "Küp"][j],
               )
             : null;
-          for (const uid of u.slice(6 + j * 2, 8 + j * 2)) {
+          for (const [k, uid] of u.slice(6 + j * 2, 8 + j * 2).entries()) {
             await q(
-              "insert into applications(e,uid,info,verified,state,team) values($1,$2,$3,true,$4,$5)",
+              "insert into applications(e,uid,info,verified,verification_status,verification_method,state,team) values($1,$2,$3,true,'Doğrulandı','synthetic_seed',$4,$5)",
               e,
               uid,
               {
-                school: "BAÜN",
-                skill: "Tasarım",
+                school: "Balıkesir Üniversitesi",
+                skill: k === 0 ? "Programlama" : "Tasarım",
                 department: "Bilgisayar Mühendisliği",
+                student: "2024137090" + String(j * 2 + k + 1).padStart(2, "0"),
+                baunEmail: true,
+                academic: true,
+                obsIntegration: false,
               },
               i ? "Katılıyor" : "İncelemede",
               team,
