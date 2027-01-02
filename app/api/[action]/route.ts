@@ -72,15 +72,24 @@ export async function GET(r: NextRequest, { params }: Context) {
         },
       );
     }
-    if (action === "report")
-      return document(
-        "BAUN GameJam",
-        (
-          await q(
-            "select title, (select count(*) from applications where e=id) applicants from events where status<>'Taslak'",
-          )
-        ).map((x) => x.title + " • " + x.applicants + " başvuru"),
+    if (action === "report") {
+      const rows = await q(
+        `select title, year, status,
+         (select count(*)::int from applications where e=events.id) applicants,
+         (select count(*)::int from applications where e=events.id and state='Katılıyor') participants,
+         (select count(*)::int from teams where e=events.id) teams,
+         (select count(*)::int from games where e=events.id and public) games,
+         (select coalesce(sum(minutes),0)::int from lessons where e=events.id) training_minutes
+         from events where status<>'Taslak' order by year desc, starts desc`,
       );
+      return document(
+        "BAUN GameJam — Etkinlik Raporu",
+        rows.map(
+          (x) =>
+            `${x.year} • ${x.title} (${x.status}) · ${x.applicants} başvuru · ${x.participants} katılımcı · ${x.teams} takım · ${x.games} oyun · ${x.training_minutes} dk eğitim`,
+        ),
+      );
+    }
     if (action === "health") return json({ ok: true });
     return new Response(null, { status: 404 });
   });

@@ -17,7 +17,7 @@ const operations: Record<string, string> = {
   disable: "",
   seen: "",
   create:
-    "e? title status seats place description theme color opens closes starts ends results questions criteria creative rubric threshold certificate",
+    "e? title year? status seats programmerSeats? designerSeats? teamSize? programmersPerTeam? designersPerTeam? place contact? rules? faq? description theme color secondaryColor? fontFamily? layout? logoFile? coverFile? backgroundFile? opens closes starts ends results creativeDeadline? questions criteria creative rubric threshold certificate",
   copy: "e title",
   role: "e email role",
   apply:
@@ -54,9 +54,11 @@ const operations: Record<string, string> = {
   support: "e id text",
   progress: "e id state",
   creative: "e q0",
-  submit: "e title text engine tech repo video? cover? screens? file?",
+  submit: "e title text genre? engine tech repo downloadUrl? instructions? video? cover? coverFile? screens? memberRoles? file?",
   final: "e id",
   publish: "e id",
+  assignJury: "e id uid remove?",
+  dutyStatus: "e id status",
   judge: "e id marks approved feedback",
   vote: "e id",
   announce: "e text role due?",
@@ -83,7 +85,7 @@ for (const k of [
   "duty",
   "award",
 ])
-  operations[k] = "e text category? amount? team?";
+  operations[k] = "e text category? amount? url? file? quantity? inventoryCode? workspace? status? assignee? team?";
 const responses = {
   "200": { description: "Başarılı" },
   "400": { description: "Geçersiz veri" },

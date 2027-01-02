@@ -31,6 +31,7 @@ type Dict = Record<string, string>;
 type EventInfo = {
   id: string;
   title: string;
+  year?: number;
   status: string;
   opens: string;
   closes: string;
@@ -77,9 +78,38 @@ type State = {
   me?: Row;
   apps: Row[];
   teams: Row[];
+  teamProgress?: Array<{
+    teamId: string;
+    teamName: string;
+    members: number;
+    tasksTodo: number;
+    tasksDoing: number;
+    tasksDone: number;
+    devlogs: number;
+    versions: number;
+    hasFinal: boolean;
+    hasPublic: boolean;
+  }>;
   users: Row[];
   people: Row[];
   games: Row[];
+  juryProgress?: Array<{
+    uid: string;
+    name: string;
+    expected: number;
+    approved: number;
+    drafts: number;
+  }>;
+  analytics?: {
+    byFaculty: Record<string, number>;
+    byDepartment: Record<string, number>;
+    byGrade: Record<string, number>;
+    byCategory: Record<string, number>;
+    byState: Record<string, number>;
+    repeatApplicants: number;
+    avgAttendance: number;
+    trainingHours: number;
+  } | null;
   rates: Row[];
   payments: Row[];
   feeSummary?: Array<{
@@ -148,11 +178,40 @@ const phases = (v: EventInfo, t: number) =>
                 ? "Jüri aşaması"
                 : "Tamamlandı";
 const art = (v: EventInfo) =>
-  "/scene" +
-  (v.status === "Arşiv" ? 2 : v.title.includes("Kampüs") ? 1 : 0) +
-  ".png";
+  v.config?.coverFile
+    ? "/api/file?id=" + v.config.coverFile
+    : v.config?.backgroundFile
+      ? "/api/file?id=" + v.config.backgroundFile
+      : "/scene" +
+        (v.status === "Arşiv" ? 2 : v.title.includes("Kampüs") ? 1 : 0) +
+        ".png";
+const fontCss = (name?: string) =>
+  name === "Space Grotesk"
+    ? '"Space Grotesk Variable", sans-serif'
+    : name === "Serif"
+      ? "Georgia, serif"
+      : name === "Mono"
+        ? "ui-monospace, monospace"
+        : name === "System"
+          ? "system-ui, sans-serif"
+          : '"Manrope Variable", sans-serif';
 const fields: Dict = {
   title: "Başlık",
+  year: "Yıl",
+  contact: "İletişim bilgisi",
+  rules: "Yarışma kuralları",
+  faq: "SSS (her satır: Soru | Yanıt)",
+  secondaryColor: "İkincil tema rengi",
+  fontFamily: "Yazı tipi",
+  layout: "Ana sayfa düzeni",
+  genre: "Oyun türü",
+  downloadUrl: "İndirme bağlantısı",
+  instructions: "Oynanış talimatları",
+  memberRoles: "Ekip üyeleri ve görevleri",
+  quantity: "Adet",
+  inventoryCode: "Envanter kodu",
+  workspace: "Çalışma alanı",
+  url: "Web bağlantısı",
   email: "E-posta",
   name: "Ad soyad",
   password: "Parola",
@@ -299,6 +358,7 @@ export default function Page() {
     [light, toggle] = useState(false),
     [mobile, menu] = useState(false),
     [filter, search] = useState(""),
+    [yearFilter, setYearFilter] = useState(""),
     [tick, time] = useState(0),
     [qr, code] = useState<Dict>(),
     [preview, plan] = useState<Dict[]>([]),
@@ -715,6 +775,10 @@ export default function Page() {
                   "bio",
                   "experience",
                   "motivation",
+                  "rules",
+                  "faq",
+                  "instructions",
+                  "memberRoles",
                 ].includes(k) ? (
                 <textarea name={k} defaultValue={val} required={req} />
               ) : (
@@ -895,10 +959,51 @@ export default function Page() {
         {nav("Oyunlar", "Oyun vitrini")}
         {nav("Duvar")}
       </div>
+      {cfg.contact && <p>İletişim: {cfg.contact}</p>}
+      {cfg.rules && (
+        <article>
+          <h3>Yarışma kuralları</h3>
+          <p>{cfg.rules}</p>
+        </article>
+      )}
+      {cfg.faq && (
+        <article>
+          <h3>Sıkça Sorulan Sorular</h3>
+          {String(cfg.faq)
+            .split("\n")
+            .filter(Boolean)
+            .map((line, idx) => (
+              <p key={idx}>{line}</p>
+            ))}
+        </article>
+      )}
       <h3>Sponsorlar</h3>
       {list("sponsor").map((x) => (
-        <p key={x.id}>{x.body.text}</p>
+        <div className="row" key={x.id}>
+          {x.body.logo && (
+            <Image
+              unoptimized
+              width={40}
+              height={40}
+              src={"/api/file?id=" + x.body.logo}
+              alt={x.body.text}
+            />
+          )}
+          <p>
+            {x.body.url ? (
+              <a href={x.body.url}>{x.body.text}</a>
+            ) : (
+              x.body.text
+            )}{" "}
+            {x.body.category ? `(${x.body.category})` : ""}
+          </p>
+        </div>
       ))}
+      <h3>Organizatörler, Eğitmenler ve Jüri</h3>
+      <p>
+        {(d.roles || []).map((r) => `${r.name} (${r.role})`).join(" · ") ||
+          "Henüz atanmış rol yok."}
+      </p>
     </>
   );
   const fee = (d.payments || []).reduce((n, p) => n + Number(p.amount), 0);
@@ -957,6 +1062,7 @@ export default function Page() {
   const sel: Field = ["uid", personOpts];
   const evFields: Field[] = [
     "title",
+    "year?",
     ["status", ["Taslak", "Yayında", "Arşiv"]],
     "seats",
     "programmerSeats?",
@@ -965,9 +1071,15 @@ export default function Page() {
     "programmersPerTeam?",
     "designersPerTeam?",
     "place",
+    "contact?",
     "description",
+    "rules?",
+    "faq?",
     "theme",
     "color",
+    "secondaryColor?",
+    ["fontFamily?", ["Manrope", "Space Grotesk", "System", "Serif", "Mono"]],
+    ["layout?", ["classic", "compact", "showcase"]],
     "opens",
     "closes",
     "starts",
@@ -1036,19 +1148,46 @@ export default function Page() {
           {form("verifyDoc", "Doğrula", ["id"])}
         </div>
       );
-    if (tab === "Etkinlikler" || tab === "Arşiv")
+    if (tab === "Etkinlikler" || tab === "Arşiv") {
+      const years = Array.from(
+        new Set(
+          all.map((v) => String(v.year || new Date(v.starts).getFullYear())),
+        ),
+      ).sort((a, b) => Number(b) - Number(a));
       return (
         <>
           <h2>{tab}</h2>
-          {find}
+          <div className="row">
+            {find}
+            <label>
+              Yıl
+              <select
+                aria-label="Yıl filtresi"
+                value={yearFilter}
+                onChange={(evSel) => setYearFilter(evSel.target.value)}
+              >
+                <option value="">Tüm yıllar</option>
+                {years.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           {cards(
             all.filter(
               (v) =>
-                (tab === "Etkinlikler" || v.status === "Arşiv") && matches(v),
+                (tab === "Etkinlikler" || v.status === "Arşiv") &&
+                (!yearFilter ||
+                  String(v.year || new Date(v.starts).getFullYear()) ===
+                    yearFilter) &&
+                matches(v),
             ),
           )}
         </>
       );
+    }
     if (["Giriş", "Kayıt", "Şifremi unuttum"].includes(tab)) return auth;
     if (!ev)
       return u.admin ? (
@@ -1272,15 +1411,30 @@ export default function Page() {
               form("submit", "Teslim et", [
                 "title",
                 "text",
+                "genre?",
                 "tech",
                 "engine",
                 "repo",
+                "downloadUrl?",
+                "instructions?",
+                "memberRoles?",
                 "cover?",
                 "screens?",
                 "video?",
                 ["upload?", [], "Oyun paketi ZIP veya tek HTML"],
               ]),
             )}
+          {tab === "Jüri" && !!d.juryProgress?.length && (
+            <article>
+              <h3>Jüri değerlendirme ilerlemesi</h3>
+              {d.juryProgress.map((jp) => (
+                <div className="line" key={jp.uid}>
+                  {jp.name} · Onaylı: {jp.approved}/{jp.expected} · Taslak:{" "}
+                  {jp.drafts} · Eksik: {Math.max(0, jp.expected - jp.approved)}
+                </div>
+              ))}
+            </article>
+          )}
           {!visible.length && (
             <p>Bu etkinlikte henüz görüntülenecek oyun yok.</p>
           )}
@@ -1294,13 +1448,20 @@ export default function Page() {
             <article key={x.id}>
               <p>
                 <Gamepad2 />
-                {x.name} · {x.info.engine} · {x.info.tech} · v{x.version}{" "}
+                {x.name} {x.info.genre ? "· " + x.info.genre : ""} ·{" "}
+                {x.info.engine} · {x.info.tech} · v{x.version}{" "}
                 {x.final ? " • Final" : ""}
               </p>
               <h3>
                 {x.info.title} {x.score && <b>{x.score} puan</b>}
               </h3>
               <p>{x.info.text}</p>
+              {x.info.instructions && (
+                <p>Oynanış talimatları: {x.info.instructions}</p>
+              )}
+              {x.info.memberRoles && (
+                <p>Ekip ve görevler: {x.info.memberRoles}</p>
+              )}
               {game && x.public && x.playable && (
                 <iframe
                   className="player"
@@ -2237,6 +2398,47 @@ export default function Page() {
               </div>
             </>
           )}
+          {d.analytics && (
+            <article>
+              <h3>Ayrıntılı istatistik kırılımları</h3>
+              <p>
+                Kategori:{" "}
+                {Object.entries(d.analytics.byCategory)
+                  .map(([k, v]) => `${k}: ${v}`)
+                  .join(" · ")}
+              </p>
+              <p>
+                Sınıf:{" "}
+                {Object.entries(d.analytics.byGrade)
+                  .map(([k, v]) => `${k}: ${v}`)
+                  .join(" · ")}
+              </p>
+              <p>
+                Fakülte:{" "}
+                {Object.entries(d.analytics.byFaculty)
+                  .map(([k, v]) => `${k}: ${v}`)
+                  .join(" · ")}
+              </p>
+              <p>
+                Tekrar başvuru (önceki ret): {d.analytics.repeatApplicants} ·
+                Ort. devam: %{d.analytics.avgAttendance} · Toplam eğitim:{" "}
+                {d.analytics.trainingHours} saat
+              </p>
+            </article>
+          )}
+          {!!d.teamProgress?.length && (
+            <article>
+              <h3>Takım geliştirme ve teslim izleme</h3>
+              {d.teamProgress.map((tp) => (
+                <div className="line" key={tp.teamId}>
+                  {tp.teamName} · {tp.members} üye · Görevler (Y:{tp.tasksTodo}/S:
+                  {tp.tasksDoing}/B:{tp.tasksDone}) · {tp.devlogs} devlog ·{" "}
+                  {tp.versions} sürüm {tp.hasFinal ? "· Final" : ""}{" "}
+                  {tp.hasPublic ? "· Yayında" : ""}
+                </div>
+              ))}
+            </article>
+          )}
           <h3>Etkinlik karşılaştırması</h3>
           {all.map((v) => (
             <a
@@ -2269,17 +2471,32 @@ export default function Page() {
   return (
     <div
       className={"site " + (light ? "light" : "")}
-      style={{ "--accent": cfg.color || "#bdff52" } as CSSProperties}
+      style={
+        {
+          "--accent": cfg.color || "#bdff52",
+          "--font": fontCss(cfg.fontFamily),
+        } as CSSProperties
+      }
     >
       <header>
         <div className="wrap top">
           <a className="logo" href={addr("Ana sayfa")}>
-            <svg width="32" height="30" viewBox="0 0 16 15" fill="currentColor">
-              <path
-                d="M2 1h2v2H2zm10 0h2v2h-2zM4 3h8v2h2v2h2v6h-2v-3h-2v3H4v-3H2v3H0V7h2V5h2zm0 4v2h2V7zm6 0v2h2V7zM2 13h3v2H2zm9 0h3v2h-3z"
-                fillRule="evenodd"
+            {cfg.logoFile ? (
+              <Image
+                unoptimized
+                width={32}
+                height={32}
+                src={"/api/file?id=" + cfg.logoFile}
+                alt={ev?.title || "BAUN GameJam"}
               />
-            </svg>
+            ) : (
+              <svg width="32" height="30" viewBox="0 0 16 15" fill="currentColor">
+                <path
+                  d="M2 1h2v2H2zm10 0h2v2h-2zM4 3h8v2h2v2h2v6h-2v-3h-2v3H4v-3H2v3H0V7h2V5h2zm0 4v2h2V7zm6 0v2h2V7zM2 13h3v2H2zm9 0h3v2h-3z"
+                  fillRule="evenodd"
+                />
+              </svg>
+            )}
             BAUN GameJam
           </a>
           <nav className={mobile ? "show" : ""}>

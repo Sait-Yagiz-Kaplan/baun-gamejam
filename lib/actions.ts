@@ -31,10 +31,18 @@ import {
   sanitizeAudit,
 } from "../packages/domain/index.mjs";
 import QRCode from "qrcode";
-export const criteria = (s: string) =>
-  str(s)
+export const criteria = (s: string) => {
+  const parts = str(s)
     .split(",")
-    .map((x) => num(x.split(":")[1], 100));
+    .map((x) => x.trim())
+    .filter(Boolean);
+  check(parts.length > 0, "En az bir ölçüt tanımlayın.", 400);
+  return parts.map((x) => {
+    const [label, weight] = x.split(":");
+    check(label?.trim(), "Ölçüt adı boş olamaz.", 400);
+    return num(weight, 100, 1);
+  });
+};
 export async function mutate(
   q: Q,
   u: Record<string, string>,
@@ -237,7 +245,8 @@ export async function mutate(
       parent,
     );
   const detail: Record<string, unknown> = { target: b.uid || b.id || b.lesson };
-  if (ev.status === "Arşiv") check(["copy", "revoke"].includes(a) && org);
+  if (ev.status === "Arşiv")
+    check(["copy", "revoke", "create"].includes(a) && org);
   switch (a) {
     case "copy":
     case "create":
@@ -245,7 +254,7 @@ export async function mutate(
       check(org);
       if (a === "copy") {
         const item = await one(
-          "insert into events(title,status,seats,opens,closes,starts,ends,results,config) select $2,'Taslak',seats,opens+interval '1 year',closes+interval '1 year',starts+interval '1 year',ends+interval '1 year',results+interval '1 year',config from events where id=$1 returning id",
+          "insert into events(title,year,status,seats,opens,closes,starts,ends,results,config) select $2,year+1,'Taslak',seats,opens+interval '1 year',closes+interval '1 year',starts+interval '1 year',ends+interval '1 year',results+interval '1 year',config from events where id=$1 returning id",
           e,
           str(b.title, 80),
         );
@@ -255,12 +264,76 @@ export async function mutate(
       check(/^#[0-9a-f]{6}$/i.test(b.color));
       criteria(b.criteria);
       criteria(b.rubric);
+      const validFonts = [
+        "Manrope",
+        "Space Grotesk",
+        "System",
+        "Serif",
+        "Mono",
+      ];
+      const validLayouts = ["classic", "compact", "showcase"];
+      const fontFamily = b.fontFamily
+        ? str(b.fontFamily, 40)
+        : String(c?.fontFamily || "Manrope");
+      check(validFonts.includes(fontFamily), "Geçersiz yazı tipi.", 400);
+      const layout = b.layout
+        ? str(b.layout, 30)
+        : String(c?.layout || "classic");
+      check(validLayouts.includes(layout), "Geçersiz ana sayfa düzeni.", 400);
+      const secondaryColor = b.secondaryColor
+        ? str(b.secondaryColor, 20)
+        : String(c?.secondaryColor || "");
+      if (secondaryColor)
+        check(/^#[0-9a-f]{6}$/i.test(secondaryColor), "Geçersiz ikincil renk.", 400);
+      const startsDate = stamp(b.starts);
+      const evYear = b.year
+        ? num(b.year, 2100, 2020)
+        : startsDate.getUTCFullYear();
       const cfg: Record<string, unknown> = {
         ...c,
         description: str(b.description),
         place: str(b.place),
+        contact:
+          b.contact !== undefined
+            ? b.contact
+              ? str(b.contact, 300)
+              : ""
+            : c?.contact || "",
+        rules:
+          b.rules !== undefined
+            ? b.rules
+              ? str(b.rules, 4000)
+              : ""
+            : c?.rules || "",
+        faq:
+          b.faq !== undefined
+            ? b.faq
+              ? str(b.faq, 4000)
+              : ""
+            : c?.faq || "",
         theme: str(b.theme),
         color: b.color,
+        secondaryColor,
+        fontFamily,
+        layout,
+        logoFile:
+          b.logoFile !== undefined
+            ? b.logoFile
+              ? id(b.logoFile)
+              : ""
+            : c?.logoFile || "",
+        coverFile:
+          b.coverFile !== undefined
+            ? b.coverFile
+              ? id(b.coverFile)
+              : ""
+            : c?.coverFile || "",
+        backgroundFile:
+          b.backgroundFile !== undefined
+            ? b.backgroundFile
+              ? id(b.backgroundFile)
+              : ""
+            : c?.backgroundFile || "",
         questions: str(b.questions),
         criteria: b.criteria,
         rubric: b.rubric,
@@ -342,6 +415,7 @@ export async function mutate(
       }
       const args = [
         str(b.title, 80),
+        evYear,
         b.status,
         num(b.seats, 5000),
         ...[b.opens, b.closes, b.starts, b.ends, b.results].map(stamp),
@@ -363,17 +437,45 @@ export async function mutate(
           check(!(await q("select 1 from jury where e=$1 limit 1", e)).length);
         detail.before = ev;
         await q(
-          "update events set title=$1,status=$2,seats=$3,opens=$4,closes=$5,starts=$6,ends=$7,results=$8,config=$9 where id=$10",
+          "update events set title=$1,year=$2,status=$3,seats=$4,opens=$5,closes=$6,starts=$7,ends=$8,results=$9,config=$10 where id=$11",
           ...args,
           e,
+        );
+        await q(
+          "insert into theme_snapshots(e,version,snapshot) select $1,coalesce(max(version),0)+1,$2 from theme_snapshots where e=$1",
+          e,
+          {
+            color: cfg.color,
+            secondaryColor: cfg.secondaryColor,
+            fontFamily: cfg.fontFamily,
+            layout: cfg.layout,
+            logoFile: cfg.logoFile,
+            coverFile: cfg.coverFile,
+            backgroundFile: cfg.backgroundFile,
+            status: b.status,
+          },
         );
         if (+ev.ends !== +stamp(b.ends)) await all("Teslim tarihi değişti.");
       } else {
         const item = await one(
-          "insert into events(title,status,seats,opens,closes,starts,ends,results,config) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id",
+          "insert into events(title,year,status,seats,opens,closes,starts,ends,results,config) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id",
           ...args,
         );
         await q("insert into roles values($1,$2,'Organizatör')", item.id, uid);
+        await q(
+          "insert into theme_snapshots(e,version,snapshot) values($1,1,$2)",
+          item.id,
+          {
+            color: cfg.color,
+            secondaryColor: cfg.secondaryColor,
+            fontFamily: cfg.fontFamily,
+            layout: cfg.layout,
+            logoFile: cfg.logoFile,
+            coverFile: cfg.coverFile,
+            backgroundFile: cfg.backgroundFile,
+            status: b.status,
+          },
+        );
       }
       break;
     }
@@ -1346,10 +1448,20 @@ export async function mutate(
     }
     case "task":
     case "log":
-    case "mentor":
+    case "mentor": {
       check(member && team);
-      await entry({ text: str(b.text), state: "Yapılacak" }, team);
+      const assignee =
+        a === "task" && b.assignee ? id(b.assignee) : null;
+      await entry(
+        {
+          text: str(b.text),
+          state: a === "mentor" ? "Açık" : "Yapılacak",
+          assignee,
+        },
+        team,
+      );
       break;
+    }
     case "progress":
       check(
         team && member && ["Yapılacak", "Sürüyor", "Bitti"].includes(b.state),
@@ -1411,16 +1523,40 @@ export async function mutate(
         "Teslim aralığı dışında veya takım bulunamadı.",
         409,
       );
+      // Lock team row to serialize concurrent version allocation cleanly!
+      await one("select id from teams where id=$1 and e=$2 for update", team, e);
+      const teamMembers = await q(
+        "select u.name, a.info->>'category' category from applications a join users u on u.id=a.uid where a.e=$1 and a.team=$2 and a.state='Katılıyor' order by u.name",
+        e,
+        team,
+      );
       const info = {
         title: str(b.title),
         text: str(b.text, 2000),
+        genre: b.genre ? str(b.genre, 80) : "",
         engine: str(b.engine),
         tech: str(b.tech),
         repo: url(str(b.repo)),
+        downloadUrl: url(b.downloadUrl),
+        instructions: b.instructions ? str(b.instructions, 2000) : "",
         video: url(b.video),
         cover: url(b.cover),
+        coverFile: b.coverFile ? id(b.coverFile) : "",
         screens: url(b.screens),
+        memberRoles: b.memberRoles
+          ? str(b.memberRoles, 1500)
+          : teamMembers
+              .map((m) => `${m.name} (${m.category || "Üye"})`)
+              .join(", "),
       };
+      if (b.coverFile) {
+        await one(
+          "select 1 from files where id=$1 and e=$2 and uid=$3 and mime like 'image/%'",
+          id(b.coverFile),
+          e,
+          uid,
+        );
+      }
       if (b.file)
         await one(
           "select 1 from files where id=$1 and e=$2 and uid=$3 and mime in ('application/zip','text/html')",
@@ -1429,13 +1565,42 @@ export async function mutate(
           uid,
         );
       await q(
-        "insert into games(e,team,uid,info,asset,version) select $1,$2,$3,$4,$5,count(*)+1 from games where team=$2",
+        "insert into games(e,team,uid,info,asset,version) select $1,$2,$3,$4,$5,coalesce(max(version),0)+1 from games where team=$2",
         e,
         team,
         uid,
         info,
         b.file || null,
       );
+      break;
+    }
+    case "assignJury": {
+      check(org);
+      const gameId = id(b.id);
+      const judgeUid = id(b.uid);
+      await one("select 1 from games where e=$1 and id=$2 and final", e, gameId);
+      await one(
+        "select 1 from roles where e=$1 and uid=$2 and role='Jüri'",
+        e,
+        judgeUid,
+      );
+      if (b.remove === "1" || b.remove === "true") {
+        await q(
+          "delete from jury_assignments where e=$1 and game=$2 and uid=$3",
+          e,
+          gameId,
+          judgeUid,
+        );
+      } else {
+        await q(
+          "insert into jury_assignments(e,game,uid) values($1,$2,$3) on conflict do nothing",
+          e,
+          gameId,
+          judgeUid,
+        );
+      }
+      detail.game = gameId;
+      detail.target = judgeUid;
       break;
     }
     case "final":
@@ -1457,17 +1622,35 @@ export async function mutate(
     }
     case "judge": {
       check(roles.includes("Jüri") && now < ev.results);
+      const gameId = id(b.id);
       await one(
         "select id from games where e=$1 and id=$2 and final and team is distinct from $3 and uid<>$4",
         e,
-        id(b.id),
+        gameId,
         team || null,
         uid,
       );
+      const hasAssignments = (
+        await q("select 1 from jury_assignments where e=$1 limit 1", e)
+      ).length;
+      if (hasAssignments) {
+        check(
+          (
+            await q(
+              "select 1 from jury_assignments where e=$1 and game=$2 and uid=$3",
+              e,
+              gameId,
+              uid,
+            )
+          ).length,
+          "Bu oyun için jüri atamanız bulunmuyor.",
+          403,
+        );
+      }
       await q(
         "insert into jury values($1,$2,$3,$4,$5,$6,$7) on conflict(e,game,uid) do update set marks=excluded.marks,score=excluded.score,feedback=excluded.feedback,approved=excluded.approved",
         e,
-        b.id,
+        gameId,
         uid,
         ...marks(c.rubric),
         str(b.feedback),
@@ -1475,15 +1658,21 @@ export async function mutate(
       );
       break;
     }
-    case "vote":
+    case "vote": {
       check(now < ev.results);
-      await one(
-        "select 1 from games where id=$1 and e=$2 and public",
+      const targetGame = await one(
+        "select id,team from games where id=$1 and e=$2 and public",
         id(b.id),
         e,
       );
-      await q("insert into votes values($1,$2,$3)", e, b.id, uid);
+      check(
+        !team || targetGame.team !== team,
+        "Kendi takımınızın oyununa oy veremezsiniz.",
+        403,
+      );
+      await q("insert into votes values($1,$2,$3)", e, targetGame.id, uid);
       break;
+    }
     case "announce": {
       check(org);
       await q(
@@ -1592,14 +1781,46 @@ export async function mutate(
     case "duty":
     case "award": {
       check(org);
+      if (a === "sponsor" && b.file) {
+        await one(
+          "select 1 from files where id=$1 and e=$2 and uid=$3 and mime like 'image/%'",
+          id(b.file),
+          e,
+          uid,
+        );
+      }
       await entry(
         {
           text: str(b.text),
-          category: b.category,
+          category: b.category || "",
           amount: num(b.amount || "0", 100000000, 0),
+          url: url(b.url),
+          logo: b.file || "",
+          quantity: b.quantity ? num(b.quantity, 10000, 1) : undefined,
+          inventoryCode: b.inventoryCode ? str(b.inventoryCode, 60) : undefined,
+          workspace: b.workspace ? str(b.workspace, 120) : undefined,
+          status: a === "duty" ? b.status || "Yapılacak" : undefined,
+          assignee: a === "duty" && b.assignee ? id(b.assignee) : undefined,
         },
         b.team ? id(b.team) : null,
       );
+      break;
+    }
+    case "dutyStatus": {
+      check(org);
+      const nextStatus = str(b.status, 30);
+      check(
+        ["Yapılacak", "Sürüyor", "Tamamlandı"].includes(nextStatus),
+        "Geçersiz görev durumu.",
+        400,
+      );
+      await one(
+        "update entries set body=body||$1 where e=$2 and id=$3 and kind='duty' returning id",
+        { status: nextStatus },
+        e,
+        id(b.id),
+      );
+      detail.status = nextStatus;
       break;
     }
     case "issue": {

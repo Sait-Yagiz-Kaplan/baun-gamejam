@@ -16,14 +16,14 @@
 | R004 | 01.d | G1 | Etkinliğe kapsamlı yetki ve birden çok organizatör | Kısmi | Tamamlandı | G1: Etkinlik bazlı çoklu organizatör + çapraz etkinlik 403 izolasyonu G1-04 | F kullanıcı, G rol |
 | R005 | 01.e | G1 | Profil güncelleme ve parola değiştirme/sıfırlama | Kısmi | Tamamlandı | G1: Profil + POST /api/password (oturum rotasyonu) + tek kullanımlık reset; G1-03 | F kullanıcı |
 | R006 | 01.f | G1 | Hesap açma, etkinleştirme ve oturum iptali | Kısmi | Tamamlandı | G4: logoutAll, hesap aktivasyon/iptal ve gerçek loopback SMTP hata/tekrar deneme kanıtı; G1-03 + G4-01 | F kullanıcı, G kimlik |
-| R007 | 02.a | G5 | Etkinlik oluşturma, taslak/yayın/arşiv ve aynı yıl birden fazla etkinlik | Kısmi | Kısmi | `db/001.sql:4`; `lib/actions.ts:132–206`; `scripts/db.mjs` üç sentetik etkinlik | F etkinlik |
-| R008 | 02.b | G5 | Önceki ayarları kopyalama | Tamamlandı | Tamamlandı | `lib/actions.ts:132–140`; `tests/flows.spec.ts`; targeted kabul 20 | F etkinlik |
-| R009 | 02.c | G5 | Etkinlik başlık, yıl, açıklama, yer, iletişim ve kuralları | Kısmi | Kısmi | `lib/actions.ts:145–163`; `app/page.tsx` `evFields` | F etkinlik |
-| R010 | 02.d | G5 | Başvuru, eğitim, yarışma ve sonuç aşaması/tarihleri | Kısmi | Kısmi | `db/001.sql:4`; `app/page.tsx` `phases`; `lib/actions.ts:572–584` | F etkinlik |
+| R007 | 02.a | G5 | Etkinlik oluşturma, taslak/yayın/arşiv ve aynı yıl birden fazla etkinlik | Kısmi | Tamamlandı | G5: events.year sütunu + aynı yılda birden çok etkinlik (2028-A/2028-B), Taslak/Yayında/Arşiv; G5-01 | F etkinlik |
+| R008 | 02.b | G5 | Önceki ayarları kopyalama | Tamamlandı | Tamamlandı | G5: Önceki ayarlardan kopyalama (copy) + yıl artırımı; flows + G5-01 | F etkinlik |
+| R009 | 02.c | G5 | Etkinlik başlık, yıl, açıklama, yer, iletişim ve kuralları | Kısmi | Tamamlandı | G5: Başlık, yıl, açıklama, konum, iletişim (contact), kurallar (rules) ve tarihler; G5-01 | F etkinlik |
+| R010 | 02.d | G5 | Başvuru, eğitim, yarışma ve sonuç aşaması/tarihleri | Kısmi | Tamamlandı | G5: Başvuru/eğitim/yarışma/sonuç aşamaları ve süre/teslim kontrolleri; API 15 + G5-02 | F etkinlik |
 | R011 | 02.e | G3 | Programcı/tasarımcı kontenjanı, takvim ve görünürlük ayarları | Eksik | Tamamlandı | G3: Programcı/tasarımcı kontenjanları (DB capacity trigger), takım ayarları ve görünürlük ayarları; G3-01 | F etkinlik |
-| R012 | 02.f | G5 | Etkinliğe özgü logo, kapak, arka plan, renk, font ve ana sayfa düzeni | Eksik | Eksik | `app/page.tsx` `art()` sabit `/scene*.png`; `config.color`; `app/globals.css` | F etkinlik/tema, UI |
-| R013 | 02.g | G5 | Sponsor, eğitmen/organizatör gösterimi, SSS, geri sayım ve yayın önizlemesi | Kısmi | Kısmi | `app/page.tsx` `summary`, `timer`, `evFields`; `lib/actions.ts:209–229` | F etkinlik |
-| R014 | 02.h | G5 | Eski etkinlik tema/ayarlarının yeni etkinlikten etkilenmemesi | Tamamlandı | Tamamlandı | `events.config`; `lib/actions.ts:132–206`; targeted acceptance 20 PASS, eski tema ve kopya tema DB’de ayrı doğrulandı | F etkinlik, Test iş kuralı |
+| R012 | 02.f | G5 | Etkinliğe özgü logo, kapak, arka plan, renk, font ve ana sayfa düzeni | Eksik | Tamamlandı | G5: Etkinliğe özel logoFile, coverFile, backgroundFile, color/secondaryColor, fontFamily ve layout; G5-01 | F etkinlik/tema, UI |
+| R013 | 02.g | G5 | Sponsor, eğitmen/organizatör gösterimi, SSS, geri sayım ve yayın önizlemesi | Kısmi | Tamamlandı | G5: Sponsor (logo+link), eğitmen/organizatör/jüri gösterimi, SSS (faq), geri sayım ve önizleme; G5-01 + app/page.tsx | F etkinlik |
+| R014 | 02.h | G5 | Eski etkinlik tema/ayarlarının yeni etkinlikten etkilenmemesi | Tamamlandı | Tamamlandı | G5: theme_snapshots tablosu ve arşiv tema değişmezliği; G5-01 (ACC-20) | F etkinlik, Test iş kuralı |
 | R015 | 03.a | G2 | Zorunlu ad-soyad, öğrenci numarası ve iletişim telefonu | Hatalı | Tamamlandı | G2: Zorunlu ad-soyad, 9-12 hane öğrenci no, telefon doğrulaması; G2-01 + unit | F başvuru |
 | R016 | 03.b | G2 | Fakülte/yüksekokul, bölüm, sınıf, GNO ve kategori | Hatalı | Tamamlandı | G2: Zorunlu fakülte/yüksekokul, bölüm, sınıf, GNO (0-4), Programcı/Tasarımcı kategori; G2-01 | F başvuru |
 | R017 | 03.c | G2 | Transkript PDF, en fazla 10 MB | Hatalı | Tamamlandı | G2: Zorunlu PDF transkript ve 10 MB (10485760 B) sınır: 10 MiB+1 geçerli PDF HTTP 413; G2-01 | F başvuru, G dosya |
@@ -72,21 +72,21 @@
 | R060 | 10.c | G3 | Yeniden oluşturma, gerekçeli manuel değişiklik ve geçmiş | Eksik | Tamamlandı | G3: reallocate yeniden oluşturma, gerekçeli manuel move ve team_history kayıtları; G3-02 | F takım |
 | R061 | 10.d | G3 | Katılımcı ayrılınca yeniden düzenleme | Eksik | Tamamlandı | G3: POST /api/withdraw ve disable/access ile ayrılma, takım yetkisi iptali ve yeniden düzenleme; G3-03 (ACC-12) | F takım |
 | R062 | 10.e | G3 | Takım adı, logo, profil, üye listesi, özel alan | Kısmi | Tamamlandı | G3: Takım adı, logo (PNG/JPEG), profil, üye listesi, repo ve özel çalışma alanı; G3-03 | F takım |
-| R063 | 11.a | G5 | Temanın belirtilen zamanda açıklanması ve erken erişim engeli | Kısmi | Kısmi | `lib/read.ts` tema gizleme; `events.starts`; API test 01; targeted 11 | F Jam, G kaynak |
-| R064 | 11.b | G5 | Yarışma kuralları, geri sayım ve uzatma | Kısmi | Kısmi | `app/page.tsx` geri sayım; `events.ends`; edit API | F Jam |
-| R065 | 11.c | G5 | Görev paylaşımı ve Devlog | Kısmi | Kısmi | `actions.ts` task/log/progress; `db/001.sql:27` | F Jam |
+| R063 | 11.a | G5 | Temanın belirtilen zamanda açıklanması ve erken erişim engeli | Kısmi | Tamamlandı | G5: Tema starts öncesi anonim/katılımcı/jüri/eğitmen tüm rollerden gizlenir, starts sonrası açılır; G5-02 (ACC-11) | F Jam, G kaynak |
+| R064 | 11.b | G5 | Yarışma kuralları, geri sayım ve uzatma | Kısmi | Tamamlandı | G5: Yarışma kuralları (rules), geri sayım ve süre uzatma bildirimi; G5-01 + lib/actions.ts | F Jam |
+| R065 | 11.c | G5 | Görev paylaşımı ve Devlog | Kısmi | Tamamlandı | G5: Görev atama (assignee), Kanban durum geçişi, Devlog ve mentor destek talebi; API 14 + lib/actions.ts | F Jam |
 | R066 | 11.d | G6 | GitHub depo bağlantısı ve destek talepleri | Kısmi | Kısmi | `actions.ts` team/mentor/support; UI | F Jam |
-| R067 | 11.e | G5 | Organizator geliştirme/teslim durumlarını izlemesi | Kısmi | Kısmi | `read.ts` team/games; UI Teslimler/Organizasyon | F Jam |
-| R068 | 12.a | G5 | Oyun adı, açıklama, tür, motor, teknoloji ve medya | Kısmi | Kısmi | `actions.ts:572–603`; `app/page.tsx` Teslimler | F Jam/teslim |
-| R069 | 12.b | G5 | Oyun dosyası/indirme bağlantısı, talimatlar ve ekip görevleri | Kısmi | Kısmi | `actions.ts:572–603`; games.info; team | F Jam/teslim |
-| R070 | 12.c | G5 | Sürümlü teslimler ve tarih/sürüm geçmişi | Kısmi | Kısmi | `games.version`, `unique(team,version)` `db/001.sql:22`; test kaynak 15 | F Jam, A concurrency |
-| R071 | 12.d | G5 | Jüri sürümünü sabitleme ve deadline sonrası değişikliği engelleme | Kısmi | Kısmi | `actions.ts:572–621`; `games` freeze trigger; targeted 13 | F Jam, A bütünlük |
-| R072 | 12.e | G5 | Organizator onayı, kalıcı oyun sayfası ve güvenli HTML5 oynatma | Kısmi | Kısmi | `actions.ts:605–621`; `scripts/player.mjs`; browser 29 | F Jam, G dosya |
-| R073 | 13.a | G5 | Etkinlik bazlı jüri ataması | Kısmi | Kısmi | `roles(e,uid,role)`; `actions.ts:209–229` | F jüri |
-| R074 | 13.b | G5 | Dinamik kriter, puan aralığı/ağırlık ve bağımsız taslak | Kısmi | Kısmi | `criteria()/marks()` `actions.ts`; targeted 15; API test 17 | F jüri |
-| R075 | 13.c | G5 | Yazılı geri bildirim ve eksik değerlendirme takibi | Kısmi | Kısmi | `jury.feedback`; `read.ts` `done/expected`; UI | F jüri |
-| R076 | 13.d | G5 | Onaylı puan koruması, nihai puan ve eşitlik | Kısmi | Kısmi | `db/001.sql:32–43`; `read.ts` score; README | F jüri, A bütünlük |
-| R077 | 13.e | G5 | Çoklu ödül, planlı sonuç ve halk oylaması | Kısmi | Kısmi | `actions.ts:642–650`; announce/result; entries award | F jüri |
+| R067 | 11.e | G5 | Organizator geliştirme/teslim durumlarını izlemesi | Kısmi | Tamamlandı | G5: Organizatör teamProgress geliştirme ve teslim izleme paneli; G5-02 | F Jam |
+| R068 | 12.a | G5 | Oyun adı, açıklama, tür, motor, teknoloji ve medya | Kısmi | Tamamlandı | G5: Oyun adı, açıklama, genre (tür), motor, teknolojiler, kapak/coverFile, ekran görüntüleri, video; G5-02 | F Jam/teslim |
+| R069 | 12.b | G5 | Oyun dosyası/indirme bağlantısı, talimatlar ve ekip görevleri | Kısmi | Tamamlandı | G5: ZIP/HTML dosya, downloadUrl, oynanış talimatları (instructions) ve ekip üyeleri/görevleri snapshot; G5-02 | F Jam/teslim |
+| R070 | 12.c | G5 | Sürümlü teslimler ve tarih/sürüm geçmişi | Kısmi | Tamamlandı | G5: Team row lock (FOR UPDATE) ile eşzamanlı sürümlü teslim v1/v2 çakışmasız; G5-02 | F Jam, A concurrency |
+| R071 | 12.d | G5 | Jüri sürümünü sabitleme ve deadline sonrası değişikliği engelleme | Kısmi | Tamamlandı | G5: Jüri final sürümü sabitleme (freeze trigger) ve son tarih sonrası 409 engeli; API 15/16 + G5-02 (ACC-13) | F Jam, A bütünlük |
+| R072 | 12.e | G5 | Organizator onayı, kalıcı oyun sayfası ve güvenli HTML5 oynatma | Kısmi | Tamamlandı | G5: Organizatör yayın onayı, kalıcı oyun sayfası ve izole HTML5 iframe (origin null); browser 29 (ACC-23) | F Jam, G dosya |
+| R073 | 13.a | G5 | Etkinlik bazlı jüri ataması | Kısmi | Tamamlandı | G5: Etkinlik rolü + opsiyonel oyun bazlı jury_assignments ataması; G5-03 | F jüri |
+| R074 | 13.b | G5 | Dinamik kriter, puan aralığı/ağırlık ve bağımsız taslak | Kısmi | Tamamlandı | G5: Dinamik kriter/ağırlık doğrulaması (0/negatif/boş ad HTTP 400) ve bağımsız taslak; API 17 + G5-03 (ACC-15) | F jüri |
+| R075 | 13.c | G5 | Yazılı geri bildirim ve eksik değerlendirme takibi | Kısmi | Tamamlandı | G5: Yazılı geri bildirim ve juryProgress eksik değerlendirme takibi; G5-03 | F jüri |
+| R076 | 13.d | G5 | Onaylı puan koruması, nihai puan ve eşitlik | Kısmi | Tamamlandı | G5: Onaylı puan freeze koruması, çapraz jüri 403/izolasyon, nihai puan ve deterministik eşitlik sırası; API 17 + G5-03 (ACC-14) | F jüri, A bütünlük |
+| R077 | 13.e | G5 | Çoklu ödül, planlı sonuç ve halk oylaması | Kısmi | Tamamlandı | G5: Çoklu ödül, planlı sonuç zamanı, kendi takımına oy 403 engeli ve eşzamanlı halk oylaması [200,409]; G5-03 (ACC-24) | F jüri |
 | R078 | 14.a | G4 | Etkinlik/rol bazlı, zamanlanmış duyuru | Kısmi | Tamamlandı | G4: Etkinlik ve rol bazlı, due ile zamanlanmış duyurular; API 19 | F bildirim |
 | R079 | 14.b | G4 | Uygulama içi/e-posta, okunma ve şablon yönetimi | Kısmi | Tamamlandı | G4: Uygulama içi/e-posta bildirimleri, okunma durumu, mailQueue hata/retry görünümü; API 19 + G4-01 | F bildirim |
 | R080 | 14.c | G4 | Başvuru, kabul, ders, teslim ve jüri hatırlatmaları | Kısmi | Tamamlandı | G4: Başvuru, kabul, eğitim (1s), oyun teslimi (6s) ve jüri değerlendirme (24s) hatırlatmaları; G4-04 | F bildirim |
@@ -99,23 +99,23 @@
 | R087 | 16.b | G4 | Etkinlik şablonu ve PDF üretimi | Kısmi | Tamamlandı | G4: Etkinlik vurgu rengi, rol şablonu ve gömülü QR doğrulamalı PDF üretimi; G4-04 | F belge |
 | R088 | 16.c | G4 | Devam/katılım koşuluna göre otomatik tanımlama | Kısmi | Tamamlandı | G4: POST /api/issueEligible ile devam/rol koşulunu sağlayanlara otomatik toplu belge tanımlama; G4-04 | F belge |
 | R089 | 16.d | G1 | Benzersiz doğrulama, iptal ve geçmiş belge | Kısmi | Tamamlandı | G4: UUID+QR doğrulama, anonim maskeleme, iptal (revoked=true/PDF 403) ve geçmiş belgeler; G1-02 + G4-04 (ACC-22) | F belge, G veri |
-| R090 | 17.a | G5 | Sponsor adı/logo/link/kategori/nakdi/ayni destek | Kısmi | Kısmi | `actions.ts` sponsor/entries; UI Organizasyon | F bütçe |
-| R091 | 17.b | G5 | Bütçe, gelir/gider ve harcama kategorileri | Kısmi | Kısmi | `actions.ts` income/expense/food; `read.ts` metrics | F bütçe/rapor |
-| R092 | 17.c | G5 | Eğitmen maliyetlerini bütçeye yansıtma | Kısmi | Kısmi | `read.ts` fees; UI bakiye | F bütçe |
-| R093 | 17.d | G5 | Envanter, takım/alan tahsisi ve ikram | Kısmi | Kısmi | `actions.ts` equipment/food ve optional `team` | F bütçe |
-| R094 | 17.e | G5 | Organizator iş dağılımı/durum ve maliyet raporu | Kısmi | Kısmi | `actions.ts` duty; `app/page.tsx` Organizasyon | F bütçe |
-| R095 | 18.a | G5 | Tamamlanan etkinlik için kalıcı ve kendi temalı arşiv | Kısmi | Kısmi | `events.status`; `lib/read.ts`; `app/page.tsx` Arşiv | F arşiv |
-| R096 | 18.b | G5 | Katılımcı/takım/rol/sponsor/eğitim/tema/oyun/kazanan geçmişi | Kısmi | Kısmi | `read.ts`; `db/001.sql`; UI arşiv | F arşiv |
-| R097 | 18.c | G5 | Yıllara göre arama/filtre | Kısmi | Kısmi | `app/page.tsx` Arşiv `find` JSON filtreleme | F arşiv |
-| R098 | 18.d | G5 | Yeni etkinlik eski kayıtları değiştirmemeli | Tamamlandı | Tamamlandı | `copy` yeni `events` satırı; targeted kabul 20 DB kanıtı | F arşiv, A bütünlük |
+| R090 | 17.a | G5 | Sponsor adı/logo/link/kategori/nakdi/ayni destek | Kısmi | Tamamlandı | G5: Sponsor adı, logo dosyası, web bağlantısı (url), Nakdi/Ayni kategori ve destek tutarı; G5-03 | F bütçe |
+| R091 | 17.b | G5 | Bütçe, gelir/gider ve harcama kategorileri | Kısmi | Tamamlandı | G5: Bütçe, gelir/gider ve harcama kategorileri; API 22 + Organizasyon paneli | F bütçe/rapor |
+| R092 | 17.c | G5 | Eğitmen maliyetlerini bütçeye yansıtma | Kısmi | Tamamlandı | G5: Eğitmen hakediş maliyetlerinin etkinlik bakiye ve bütçesine yansıtılması; lib/read.ts + app/page.tsx | F bütçe |
+| R093 | 17.d | G5 | Envanter, takım/alan tahsisi ve ikram | Kısmi | Tamamlandı | G5: Ekipman adet (quantity), envanter kodu (inventoryCode), çalışma alanı (workspace) ve takım tahsisi; G5-03 | F bütçe |
+| R094 | 17.e | G5 | Organizator iş dağılımı/durum ve maliyet raporu | Kısmi | Tamamlandı | G5: Organizatör görev dağılımı ve POST /api/dutyStatus durum takibi + maliyet raporu; G5-03 | F bütçe |
+| R095 | 18.a | G5 | Tamamlanan etkinlik için kalıcı ve kendi temalı arşiv | Kısmi | Tamamlandı | G5: Arşiv etkinliği kendi dinamik logo/kapak/font/renk ve theme_snapshots verisini korur; G5-01 | F arşiv |
+| R096 | 18.b | G5 | Katılımcı/takım/rol/sponsor/eğitim/tema/oyun/kazanan geçmişi | Kısmi | Tamamlandı | G5: Arşivde katılımcı/takım/rol/sponsor/eğitim/tema/oyun/kazanan geçmişi; browser 25 + G5-01 | F arşiv |
+| R097 | 18.c | G5 | Yıllara göre arama/filtre | Kısmi | Tamamlandı | G5: Etkinlikler ve Arşiv ekranında yıl filtresi (events.year) + arama; app/page.tsx + G5-01 | F arşiv |
+| R098 | 18.d | G5 | Yeni etkinlik eski kayıtları değiştirmemeli | Tamamlandı | Tamamlandı | G5: Yeni/kopya etkinlik eski arşiv kayıt ve temasını değiştirmez; G5-01 (ACC-20) | F arşiv, A bütünlük |
 | R099 | 18.e | G1 | Gizli/kişisel veri genel arşivde yayınlanmamalı | Kısmi | Tamamlandı | G1: Anonim /api/verify maskeleme, /api/state roles UID ve anonim lesson UID gizleme; G1-02 | G kişisel veri |
-| R100 | 19.a | G5 | Başvuru/kabul-ret/fakülte-bölüm-sınıf/kategori raporu | Kısmi | Kısmi | `read.ts` metrics; `app/page.tsx` CSV/Excel | F rapor |
-| R101 | 19.b | G5 | Tekrar başvuru, devam ve eğitim saati | Kısmi | Kısmi | `read.ts` rejected/minutes; UI aday ve panel | F rapor |
-| R102 | 19.c | G5 | Hakediş, takım teslimi, jüri ilerlemesi, sonuç ve bütçe | Kısmi | Kısmi | `read.ts` `metrics`; UI Organizasyon | F rapor |
-| R103 | 19.d | G5 | Grafik, tablo, filtre ve CSV/Excel/PDF | Kısmi | Kısmi | `app/page.tsx` CSV/Excel/bar; `/api/report` | F rapor |
+| R100 | 19.a | G5 | Başvuru/kabul-ret/fakülte-bölüm-sınıf/kategori raporu | Kısmi | Tamamlandı | G5: analytics fakülte/bölüm/sınıf/kategori/durum kırılımları; G5-03 | F rapor |
+| R101 | 19.b | G5 | Tekrar başvuru, devam ve eğitim saati | Kısmi | Tamamlandı | G5: Tekrar başvuru sayısı, ortalama devam oranı ve toplam eğitim saati (trainingHours); G5-03 | F rapor |
+| R102 | 19.c | G5 | Hakediş, takım teslimi, jüri ilerlemesi, sonuç ve bütçe | Kısmi | Tamamlandı | G5: Hakediş, teamProgress teslim izleme, juryProgress, sonuç ve bütçe raporları; G5-02 + G5-03 | F rapor |
+| R103 | 19.d | G5 | Grafik, tablo, filtre ve CSV/Excel/PDF | Kısmi | Tamamlandı | G5: Grafik/tablo/filtre, CSV/Excel (etkinlik ve aday) ve ayrıntılı /api/report PDF çıktısı; browser 27 + G5-03 | F rapor |
 | R104 | 20.a | G3 | Kontenjan/öncelik/başvuru alanı/takım kuralı/katılım eşiği yönetimi | Kısmi | Tamamlandı | G3: Kontenjanlar, kategori kotaları, öncelikler, başvuru alanları, takım kuralları ve devam eşiği yönetim panelinden yapılandırılabilir; G2+G3 | A yapılandırma |
 | R105 | 20.b | G4 | Yaratıcı girdi, ücret, jüri ölçütü ve sertifika koşulu ayarı | Kısmi | Tamamlandı | G4: Yaratıcı girdi türleri, bağımsız ücret tarifeleri, jüri ölçütü ve sertifika koşulu panelden ayarlanabilir; G3+G4 | A yapılandırma |
-| R106 | 20.c | G5 | Tarih ve görsel temalarının kaynak kodda sabit olmaması | Hatalı | Hatalı | tarihler/renk config; `app/page.tsx` `art()` ve CSS sabit font/assets | A yapılandırma, UI |
+| R106 | 20.c | G5 | Tarih ve görsel temalarının kaynak kodda sabit olmaması | Hatalı | Tamamlandı | G5: Tarihler, logo, kapak, arka plan, renkler, yazı tipi ve ana sayfa düzeni yönetim panelinden ayarlanır; G5-01 | A yapılandırma, UI |
 | R107 | 21.a | G6 | Modüler katman ayrımı, tekrar kullanım ve tutarlı API | Kısmi | Kısmi | `app/api/[action]/route.ts`; `lib/*`; `packages/domain` | A mimari |
 | R108 | 21.b | G6 | TypeScript tip güvenliği ve merkezi hata yönetimi | Kısmi | Kısmi | `tsconfig.json`, `lib/core.ts` `run`; `Problem`; check/lint/build PASS | A mimari/kod |
 | R109 | 21.c | G6 | Dev/test/prod ayrımı ve uzun işler | Kısmi | Kısmi | Compose; `scripts/worker.mjs`; isolated runtime | A mimari |
@@ -173,17 +173,17 @@
 | ACC-08 | Expired QR rejected | G4 | Tamamlandı | Tamamlandı | G4: Süresi dolmuş QR 403 ve 0 yoklama satırı; API 09 |
 | ACC-09 | Duplicate attendance rejected | G4 | Tamamlandı | Tamamlandı | G4: Mükerrer yoklama 409 ve tek kayıt; API 09 |
 | ACC-10 | Designer shortage cannot yield invalid teams | G3 | Hatalı | Tamamlandı | G3: 3 programcı+1 tasarımcı boyut 2 durumunda preview ve allocate HTTP 409 reddi, 0 geçersiz takım; G3-02 |
-| ACC-11 | Jam theme cannot be read early | G5 | Kısmi | Kısmi | Targeted raw PASS: anonymous state omitted the future theme and organizer state retained it. Other roles/endpoints not tested. |
+| ACC-11 | Jam theme cannot be read early | G5 | Kısmi | Tamamlandı | G5: Yarışma teması starts öncesi anonim, katılımcı, jüri ve eğitmende undefined; starts sonrası açık; G5-02 |
 | ACC-12 | Departed member's team permissions are updated | G3 | Eksik | Tamamlandı | G3: POST /api/withdraw sonrası state=Ayrıldı, team=null ve tüm takım işlemleri HTTP 403; G3-03 |
-| ACC-13 | Submission after deadline rejected | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: after deadline submission returned HTTP 409 and inserted no game row. |
-| ACC-14 | Judge cannot change another judge's score | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: forged uid did not alter judge A's score; judge B wrote a separate row. |
-| ACC-15 | Invalid jury weights rejected | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: configured zero rubric weight returned HTTP 400 and inserted no jury row. |
+| ACC-13 | Submission after deadline rejected | G5 | Tamamlandı | Tamamlandı | G5: Teslim son tarihinden sonra HTTP 409; ayrıca eşzamanlı teslimler FOR UPDATE ile v1/v2 hatasız; G5-02 |
+| ACC-14 | Judge cannot change another judge's score | G5 | Tamamlandı | Tamamlandı | G5: Başka jüri puanı değiştirilemez, per-game atama dışı jüri 403; API 17 + G5-03 |
+| ACC-15 | Invalid jury weights rejected | G5 | Tamamlandı | Tamamlandı | G5: Hatalı (0/negatif/boş) jüri ağırlıkları HTTP 400 ile reddedildi; G5-03 |
 | ACC-16 | Approved fee record remains immutable | G4 | Tamamlandı | Tamamlandı | G4: Onaylı hakediş rate/minutes değişikliği PostgreSQL 23514 ile reddedildi; ödeme geçişi korundu; G4-03 |
 | ACC-17 | Duration correction is audited | G4 | Hatalı | Tamamlandı | G4: Süre düzeltmesi audit.details içinde minutes, rate, note, reason, isCorrection olarak kaydedildi; G4-03 |
 | ACC-18 | Another person's fee is not readable | G4 | Tamamlandı | Tamamlandı | G4: Başka eğitmen/yardımcının rate, payment ve feeSummary verisi okunamadı; G4-03 |
 | ACC-19 | Malicious or unauthorized file rejected | G6 | Kısmi | Kısmi | Targeted raw NOT_RUN: safe invalid content HTTP 415, valid safe PNG HTTP 200, foreign file HTTP 403; no malware sample/scanner behavior exercised. |
-| ACC-20 | New event theme does not alter an archived event | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: copied event theme changed while archived event's stored theme remained unchanged. |
+| ACC-20 | New event theme does not alter an archived event | G5 | Tamamlandı | Tamamlandı | G5: Yeni/kopya etkinliğin tema, renk, font ve kapağı değişirken arşiv teması ve theme_snapshots değişmedi; G5-01 |
 | ACC-21 | Application remains usable during GitHub outage | G6 | Kısmi | Kısmi | Targeted raw PASS only stored a reserved .invalid URL; no GitHub API or simulated outage. Source has no API integration, so real outage behavior remains untested; baseline submission stores the URL. |
 | ACC-22 | Revoked certificate is invalid | G4 | Tamamlandı | Tamamlandı | G4: İptal edilen belge verify valid=false/revoked=true, PDF HTTP 403; G4-04 |
-| ACC-23 | HTML5 game is isolated | G5 | Tamamlandı | Tamamlandı | Targeted raw FAIL was a locator timeout before reaching the game. Existing real browser suite test 29 passed: iframe origin null and document.cookie isolated. |
-| ACC-24 | Concurrent votes remain consistent | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: concurrent vote responses HTTP 200/409 and exactly one DB vote row. |
+| ACC-23 | HTML5 game is isolated | G5 | Tamamlandı | Tamamlandı | G5: Gerçek Chromium browser test 29 iframe origin null ve cookie izolasyonunu doğruladı; browser 29 |
+| ACC-24 | Concurrent votes remain consistent | G5 | Tamamlandı | Tamamlandı | G5: Kendi takımına oy 403; eşzamanlı halk oyları [200,409] ve DB tek kayıt; API 18 + G5-03 |

@@ -257,14 +257,14 @@ export async function read(
         )
       : [];
   const games = await q(
-    `select g.*,t.name,(select mime='text/html' from files where id=g.asset) playable,(select count(*) from votes where game=g.id) votes,exists(select from votes where game=g.id and uid=$2) voted,
+    `select g.*,t.name,(select mime='text/html' from files where id=g.asset) playable,(select count(*)::int from votes where game=g.id) votes,exists(select from votes where game=g.id and uid=$2) voted,
  case when $3 or now()>=ev.results then (select round(avg(score),2) from jury where game=g.id and approved) end score,
- case when $3 then (select count(*) from jury where game=g.id and approved) end done,
+ case when $3 then (select count(*)::int from jury where game=g.id and approved) end done,
  (select marks from jury where game=g.id and uid=$2) mymarks,
  (select feedback from jury where game=g.id and uid=$2) myfeedback,
  (select approved from jury where game=g.id and uid=$2) approved,
  case when g.team=$4 and now()>=ev.results then (select string_agg(feedback,' • ') from jury where game=g.id and approved) end feedback
- from games g join teams t on t.id=g.team join events ev on ev.id=g.e where g.e=$1 and (public or g.team=$4 or $3 or ($5 and final)) order by score desc nulls last,created,id`,
+ from games g join teams t on t.id=g.team join events ev on ev.id=g.e where g.e=$1 and (public or g.team=$4 or $3 or ($5 and final)) order by score desc nulls last,(select count(*) from votes where game=g.id) desc,created asc,id asc`,
     e,
     uid,
     org,
@@ -290,7 +290,77 @@ export async function read(
     : [];
   if (!org)
     for (const row of entries)
-      if (row.kind === "sponsor") row.body = { text: row.body.text };
+      if (row.kind === "sponsor")
+        row.body = {
+          text: row.body.text,
+          url: row.body.url || "",
+          logo: row.body.logo || "",
+          category: row.body.category || "",
+        };
+  const teamProgress = org
+    ? teams.map((t) => {
+        const tGames = games.filter((g) => g.team === t.id);
+        const tTasks = entries.filter((x) => x.team === t.id && x.kind === "task");
+        const tLogs = entries.filter((x) => x.team === t.id && x.kind === "log");
+        return {
+          teamId: t.id,
+          teamName: t.name,
+          members: people.filter((p) => p.team === t.id).length,
+          tasksTodo: tTasks.filter((x) => x.body?.state === "Yapılacak").length,
+          tasksDoing: tTasks.filter((x) => x.body?.state === "Sürüyor").length,
+          tasksDone: tTasks.filter((x) => x.body?.state === "Bitti").length,
+          devlogs: tLogs.length,
+          versions: tGames.length,
+          hasFinal: tGames.some((g) => g.final),
+          hasPublic: tGames.some((g) => g.public),
+        };
+      })
+    : [];
+  const juryProgress =
+    org || judge
+      ? await q(
+          `select r.uid, u.name,
+           (select count(*)::int from games g where g.e=$1 and g.final and (not exists(select 1 from jury_assignments ja where ja.e=$1) or exists(select 1 from jury_assignments ja where ja.e=$1 and ja.game=g.id and ja.uid=r.uid))) expected,
+           (select count(*)::int from jury j where j.e=$1 and j.uid=r.uid and j.approved) approved,
+           (select count(*)::int from jury j where j.e=$1 and j.uid=r.uid and not j.approved) drafts
+           from roles r join users u on u.id=r.uid where r.e=$1 and r.role='Jüri' and ($2 or r.uid=$3) order by u.name`,
+          e,
+          org,
+          uid,
+        )
+      : [];
+  const countBy = (arr: Array<Record<string, unknown>>, fn: (x: Record<string, unknown>) => string) => {
+    const out: Record<string, number> = {};
+    for (const item of arr) {
+      const k = fn(item) || "Belirtilmemiş";
+      out[k] = (out[k] || 0) + 1;
+    }
+    return out;
+  };
+  const analytics = org
+    ? {
+        byFaculty: countBy(rankedApps, (a) => String((a.info as Record<string, unknown>)?.faculty || (a.info as Record<string, unknown>)?.school || "")),
+        byDepartment: countBy(rankedApps, (a) => String((a.info as Record<string, unknown>)?.department || "")),
+        byGrade: countBy(rankedApps, (a) => String((a.info as Record<string, unknown>)?.grade || "")),
+        byCategory: countBy(rankedApps, (a) => String((a.info as Record<string, unknown>)?.category || (a.info as Record<string, unknown>)?.skill || "")),
+        byState: countBy(rankedApps, (a) => String(a.state || "")),
+        repeatApplicants: rankedApps.filter((a) => Number(a.rejected || 0) > 0).length,
+        avgAttendance: attendanceReport.length
+          ? Math.round(
+              attendanceReport.reduce((s, r) => s + r.rate, 0) /
+                attendanceReport.length,
+            )
+          : 0,
+        trainingHours:
+          Math.round((Number(ev.metrics?.minutes || 0) / 60) * 100) / 100,
+      }
+    : null;
+  const themeSnapshots = org
+    ? await q(
+        "select version,snapshot,created_at from theme_snapshots where e=$1 order by version desc limit 20",
+        e,
+      )
+    : [];
   const certs = await q(
     "select c.*,ev.title event_title from certificates c join events ev on ev.id=c.e where ($2 and c.e=$1) or c.uid=$3 order by c.issued desc",
     e,
@@ -330,7 +400,11 @@ export async function read(
     feeSummary,
     mailQueue,
     teams,
+    teamProgress,
     games,
+    juryProgress,
+    analytics,
+    themeSnapshots,
     entries,
     missingCreative,
     certs,

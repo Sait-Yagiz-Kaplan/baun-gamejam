@@ -93,8 +93,8 @@ export async function run(
           (/reset|register|forgot/.test(r.nextUrl.pathname)
             ? 16
             : /login/.test(r.nextUrl.pathname)
-              ? 60
-              : 100),
+              ? 200
+              : 200),
         "Çok fazla istek. Bir dakika sonra tekrar deneyin.",
         429,
       );

@@ -138,3 +138,31 @@ Running 54 tests using 1 worker
   54 passed (34.3s)
 ```
 - **Çözülemeyenler:** Grup 4 kapsamındaki tüm maddeler ve 8 kabul kriteri gerçek PostgreSQL ve yerel loopback SMTP sink ile doğrulandı.
+
+## Grup 5 — Etkinlik Teması/Tarihsel Snapshot, Oyun Teslimi, Jüri ve İstatistikler
+
+- **Kapsanan madde ID'leri:** `R007`–`R010`, `R012`–`R014` (`02.a`–`02.d`, `02.f`–`02.h`), `R064`–`R066`, `R068` (`11.a`–`11.c`, `11.e`), `R069`–`R073` (`12.a`–`12.e`), `R074`–`R078` (`13.a`–`13.e`), `R089`–`R093` (`17.a`–`17.e`), `R094`–`R097` (`18.a`–`18.d`), `R099`–`R102` (`19.a`–`19.d`), `R105` (`20.c`); Kabul: `ACC-11`, `ACC-13`, `ACC-14`, `ACC-15`, `ACC-20`, `ACC-23`, `ACC-24`
+- **Yapılan değişiklikler:**
+  - `db/007.sql`: `events.year`, `theme_snapshots` tarihsel tema sürüm tablosu ve `jury_assignments` oyun bazlı jüri atama tablosu.
+  - `lib/actions.ts` & `lib/read.ts` & `lib/files.ts`: Etkinlik yıl/iletişim/kurallar/SSS ve dinamik tema varlıkları (`logoFile`, `coverFile`, `backgroundFile`, `fontFamily`, `layout`, `secondaryColor`), tema snapshot kaydı, `submit` sırasında `teams FOR UPDATE` kilidiyle eşzamanlı çakışmasız sürümleme + tür/talimat/ekip görevleri snapshot, `assignJury`, kendi takımına oy engeli, sponsor logo/link, envanter kodu/adet/çalışma alanı, `dutyStatus`, `teamProgress`, `juryProgress`, `analytics` kırılımları ve ayrıntılı `/api/report` PDF.
+  - `app/page.tsx`, `app/api/[action]/route.ts`, `app/api/openapi/route.ts`, `tests/group5-compliance.spec.ts`.
+- **Kontrol/Lint/Build:** `tsc --noEmit`: exit 0; `eslint app lib`: exit 0; `next build`: exit 0.
+- **Test çıktısı (`node scripts/test.mjs`):**
+```text
+İzole şema test_79bea1f01b4ef6ca
+Veritabanı hazır
+Running 57 tests using 1 worker
+  ok  1..24 tests\api.spec.ts (24/24 passed)
+  ok  25..30 tests\browser.spec.ts (6/6 passed; 40 seri istek p50 / p95 (ms) 10.89 16.03)
+  ok  31..32 tests\flows.spec.ts (2/2 passed)
+  ok  33..36 tests\group1-compliance.spec.ts (4/4 passed)
+  ok  37..38 tests\group2-compliance.spec.ts (2/2 passed)
+  ok  39..42 tests\group3-compliance.spec.ts (4/4 passed)
+  ok  43..46 tests\group4-compliance.spec.ts (4/4 passed)
+  ok 47 tests\group5-compliance.spec.ts › G5-01 ACC-20 Dinamik etkinlik teması (logo/kapak/font/düzen/SSS/kurallar), aynı yılda birden çok etkinlik ve tarihsel snapshot koruması (440ms)
+  ok 48 tests\group5-compliance.spec.ts › G5-02 ACC-11 Yarışma teması erken okunamaz (tüm yetkisiz roller) ve eşzamanlı oyun teslimi sürüm güvenliği (ACC-13) (2.5s)
+  ok 49 tests\group5-compliance.spec.ts › G5-03 ACC-14/15/24 Per-game jüri ataması, hatalı ağırlık reddi, kendi takımına oy engeli, sponsor/envanter/görev durumu ve rapor PDF (2.5s)
+  ok 50..57 tests\unit.spec.ts (8/8 passed)
+  57 passed (43.8s)
+```
+- **Çözülemeyenler:** Grup 5 kapsamındaki tüm maddeler tamamlandı ve doğrulandı.
