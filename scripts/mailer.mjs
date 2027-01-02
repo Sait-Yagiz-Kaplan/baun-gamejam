@@ -1,3 +1,5 @@
+import { digest } from "../packages/domain/index.mjs";
+
 export async function processNextMail(c, transport, mailFrom = "BAUN GameJam <jam@example.test>") {
   await c.query("begin");
   try {
@@ -8,6 +10,22 @@ export async function processNextMail(c, transport, mailFrom = "BAUN GameJam <ja
     if (!m) {
       await c.query("commit");
       return { processed: false };
+    }
+    // A queued link can expire or be redeemed before the worker retries it.
+    if (m.private) {
+      const link = /\/#(activate|reset|admit)=([a-f0-9]{64})$/.exec(m.body);
+      const valid = link && (await c.query(
+        "select 1 from tickets where uid=$1 and kind=$2 and hash=$3 and expires>now()",
+        [m.uid, link[1], digest(link[2])],
+      )).rowCount;
+      if (!valid) {
+        await c.query(
+          "update messages set retry='infinity',last_error='Geçersiz veya süresi dolmuş bağlantı' where id=$1",
+          [m.id],
+        );
+        await c.query("commit");
+        return { processed: true, sent: false, held: true, id: m.id };
+      }
     }
     try {
       await transport.sendMail({

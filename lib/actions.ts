@@ -930,7 +930,7 @@ export async function mutate(
       check(org);
       const msgId = id(b.id);
       await one(
-        "update messages set retry=now(),tries=0,last_error='' where id=$1 and e=$2 and not sent returning id",
+        "update messages set retry=now(),tries=0,last_error='' where id=$1 and e=$2 and not sent and isfinite(retry) returning id",
         msgId,
         e,
       );
