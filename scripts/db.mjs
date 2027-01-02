@@ -120,15 +120,32 @@ try {
               )
             : null;
           for (const [k, uid] of u.slice(6 + j * 2, 8 + j * 2).entries()) {
+            const cat = k === 0 ? "Programcı" : "Tasarımcı";
+            const grades = ["2", "3", "1", "4", "2", "3"];
+            const idx = j * 2 + k;
             await q(
               "insert into applications(e,uid,info,verified,verification_status,verification_method,state,team) values($1,$2,$3,true,'Doğrulandı','synthetic_seed',$4,$5)",
               e,
               uid,
               {
                 school: "Balıkesir Üniversitesi",
-                skill: k === 0 ? "Programlama" : "Tasarım",
-                department: "Bilgisayar Mühendisliği",
-                student: "2024137090" + String(j * 2 + k + 1).padStart(2, "0"),
+                faculty:
+                  cat === "Programcı"
+                    ? "Mühendislik Fakültesi"
+                    : "Güzel Sanatlar Fakültesi",
+                department:
+                  cat === "Programcı"
+                    ? "Bilgisayar Mühendisliği"
+                    : "Grafik Sanatlar",
+                phone: "055500010" + String(idx + 1).padStart(2, "0"),
+                grade: grades[idx % grades.length],
+                gpa: Number((3.1 + (idx % 5) * 0.15).toFixed(2)),
+                category: cat,
+                skill: cat,
+                student: "2024137090" + String(idx + 1).padStart(2, "0"),
+                experience: "Sentetik demo oyun geliştirme deneyimi",
+                technologies: cat === "Programcı" ? "Godot, TypeScript" : "Blender, Aseprite",
+                motivation: "Takımla 48 saatte oyun üretmek",
                 baunEmail: true,
                 academic: true,
                 obsIntegration: false,

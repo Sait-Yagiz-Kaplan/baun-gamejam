@@ -20,6 +20,8 @@ const s3 = env.BUCKET
       forcePathStyle: true,
     })
   : null;
+const MAX_PDF_BYTES = 10 * 1024 * 1024;
+const MAX_GENERAL_BYTES = 15 * 1024 * 1024;
 export async function upload(q: Q, u: Record<string, string>, r: NextRequest) {
   const e = id(r.nextUrl.searchParams.get("e"));
   check(
@@ -27,13 +29,22 @@ export async function upload(q: Q, u: Record<string, string>, r: NextRequest) {
       (await q("select 1 from events where id=$1 and status='Yayında'", e))
         .length,
   );
-  const size = Number(r.headers.get("content-length"));
+  const contentType = (r.headers.get("content-type") || "").split(";")[0].trim();
+  const maxBytes =
+    contentType === "application/pdf" ? MAX_PDF_BYTES : MAX_GENERAL_BYTES;
+  const maxLabel = contentType === "application/pdf" ? "10 MB" : "15 MB";
+  const headerSize = Number(r.headers.get("content-length"));
   check(
-    size > 0 && size <= 15 * 1024 * 1024,
-    "Dosya en fazla 15 MB olabilir.",
+    Number.isFinite(headerSize) && headerSize > 0 && headerSize <= maxBytes,
+    `Dosya en fazla ${maxLabel} olabilir.`,
     413,
   );
   let data: Buffer = Buffer.from(await r.arrayBuffer());
+  check(
+    data.length > 0 && data.length <= maxBytes,
+    `Dosya en fazla ${maxLabel} olabilir.`,
+    413,
+  );
   const key = randomUUID(),
     file = join(tmpdir(), key);
   const mime =
@@ -48,12 +59,18 @@ export async function upload(q: Q, u: Record<string, string>, r: NextRequest) {
           data.subarray(0, 8).toString("hex").startsWith(s),
         )?.[1];
   check(
-    data.length === size && mime && mime === r.headers.get("content-type"),
+    data.length === headerSize && mime && mime === contentType,
     "Desteklenmeyen dosya içeriği.",
     415,
   );
-  if (mime === "application/pdf")
+  if (mime === "application/pdf") {
+    check(
+      data.length <= MAX_PDF_BYTES,
+      "Transkript PDF en fazla 10 MB olabilir.",
+      413,
+    );
     check(data.subarray(-1024).includes("%%EOF"), "PDF tamamlanmamış.", 415);
+  }
   if (mime === "application/zip")
     check(
       data.subarray(-65557).includes(Buffer.from("504b0506", "hex")),
@@ -93,12 +110,13 @@ export async function upload(q: Q, u: Record<string, string>, r: NextRequest) {
       new PutObjectCommand({ Bucket: env.BUCKET, Key: key, Body: data }),
     );
   await q(
-    "insert into files values($1,$2,$3,$4,$5)",
+    "insert into files(id,e,uid,mime,data,size_bytes) values($1,$2,$3,$4,$5,$6)",
     key,
     e,
     u.id,
     mime,
     s3 ? null : data,
+    data.length,
   );
   return json({ id: key });
 }

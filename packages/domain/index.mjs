@@ -57,6 +57,80 @@ export function isBaunEmail(
 export function isValidStudentNumber(value = "") {
   return /^\d{9,12}$/.test(String(value || "").trim());
 }
+export function isValidPhone(value = "") {
+  const digits = String(value || "").replace(/[\s\-()]+/g, "");
+  return /^(\+90|90|0)?5\d{9}$/.test(digits);
+}
+export function normalizeGpa(value = "") {
+  const cleaned = String(value ?? "").trim().replace(",", ".");
+  if (!/^\d(\.\d{1,2})?$/.test(cleaned)) return null;
+  const n = Number(cleaned);
+  if (!Number.isFinite(n) || n < 0 || n > 4) return null;
+  return Number(n.toFixed(2));
+}
+export const VALID_GRADES = ["Hazırlık", "1", "2", "3", "4", "Yüksek Lisans"];
+export const VALID_CATEGORIES = ["Programcı", "Tasarımcı"];
+export const DEFAULT_BAUN_CATALOG = {
+  "Mühendislik Fakültesi": [
+    "Bilgisayar Mühendisliği",
+    "Elektrik-Elektronik Mühendisliği",
+    "Endüstri Mühendisliği",
+    "Makine Mühendisliği",
+    "İnşaat Mühendisliği",
+  ],
+  "Güzel Sanatlar Fakültesi": [
+    "Grafik Sanatlar",
+    "Resim",
+    "Heykel",
+    "Baskı Sanatları",
+  ],
+  "Fen-Edebiyat Fakültesi": ["Matematik", "Fizik", "Türk Dili ve Edebiyatı"],
+  "Mimarlık Fakültesi": ["Mimarlık", "İç Mimarlık"],
+  "İktisadi ve İdari Bilimler Fakültesi": [
+    "Yönetim Bilişim Sistemleri",
+    "İşletme",
+  ],
+  "Balıkesir Meslek Yüksekokulu": [
+    "Bilgisayar Programcılığı",
+    "Grafik Tasarımı",
+  ],
+};
+export function parseQuestionDefs(raw = "") {
+  return String(raw || "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((item, index) => {
+      const [labelPart, typePart, reqPart] = item.split("|").map((s) => s.trim());
+      const optionalBySuffix = labelPart.endsWith("?");
+      const label = optionalBySuffix ? labelPart.slice(0, -1).trim() : labelPart;
+      const required =
+        reqPart !== undefined
+          ? reqPart.toLowerCase() !== "optional" && reqPart.toLowerCase() !== "opsiyonel"
+          : !optionalBySuffix;
+      const fieldType = typePart || "text";
+      return { key: "q" + index, label, fieldType, required };
+    });
+}
+export function computePriorityScore(
+  baseScore = 0,
+  grade = "",
+  priorRejections = 0,
+  gradeBonus = 5,
+  rejectionBonus = 5,
+) {
+  const gradePriority = grade === "2" || grade === "3";
+  const hasPriorRejection = Number(priorRejections) > 0;
+  const score =
+    Number(baseScore || 0) +
+    (gradePriority ? Number(gradeBonus || 0) : 0) +
+    (hasPriorRejection ? Number(rejectionBonus || 0) : 0);
+  return {
+    gradePriority,
+    hasPriorRejection,
+    priorityScore: Math.round(score * 100) / 100,
+  };
+}
 export function maskName(name = "") {
   const parts = String(name || "")
     .trim()

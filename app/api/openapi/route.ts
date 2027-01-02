@@ -19,9 +19,12 @@ const operations: Record<string, string> = {
     "e? title status seats place description theme color opens closes starts ends results questions criteria creative rubric threshold certificate",
   copy: "e title",
   role: "e email role",
-  apply: "e school department student skill github? portfolio? file? q0",
+  apply:
+    "e fullName? school? faculty department student phone grade gpa category skill? github? portfolio? experience? technologies? motivation? file q0",
+  updateApplication:
+    "e fullName? school? faculty department student phone grade gpa category skill? github? portfolio? experience? technologies? motivation? file? q0",
   verify: "e uid decision? note?",
-  review: "e uid marks",
+  review: "e uid marks note?",
   decide: "e uid state reason hours?",
   accept: "e",
   lesson: "e title at minutes teacher helper? material?",

@@ -92,10 +92,15 @@ test("04 Başvuru yarışı ve mükerrer kayıt", async () => {
   const send = () =>
     post("ogrenci", "apply", {
       e,
+      fullName: "Selin Kaya",
       school: "Balıkesir Üniversitesi",
+      faculty: "Mühendislik Fakültesi",
       department: "Bilgisayar Mühendisliği",
       student: "202413709012",
-      skill: "Sanat",
+      phone: "05551234567",
+      grade: "2",
+      gpa: "3.45",
+      category: "Programcı",
       file,
       q0: "Oyun",
     });

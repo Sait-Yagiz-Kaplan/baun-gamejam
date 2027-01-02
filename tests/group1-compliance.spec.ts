@@ -76,28 +76,53 @@ test("G1-01 BAÜN dışı .edu.tr ve @example.test başvuruları reddedilir, tra
     headers,
     data: {
       e: openEventId,
-      school: "Balıkesir Üniversitesi",
+      faculty: "Mühendislik Fakültesi",
       department: "Bilgisayar Mühendisliği",
       student: "123",
-      skill: "Programlama",
+      phone: "05551112233",
+      grade: "2",
+      gpa: "3.20",
+      category: "Programcı",
       q0: "Deneme",
     },
   });
   expect(badStudent.status()).toBe(400);
 
-  // Valid BAUN email without transcript -> verify MUST fail (409)
-  const okNoFile = await baunCtx.post("/api/apply", {
+  // Valid BAUN email without transcript -> apply rejected (400)
+  const missingFile = await baunCtx.post("/api/apply", {
     headers,
     data: {
       e: openEventId,
-      school: "Balıkesir Üniversitesi",
+      faculty: "Mühendislik Fakültesi",
       department: "Bilgisayar Mühendisliği",
       student: "202413709055",
-      skill: "Programlama",
+      phone: "05551112233",
+      grade: "2",
+      gpa: "3.20",
+      category: "Programcı",
       q0: "Deneme",
     },
   });
-  expect(okNoFile.status()).toBe(200);
+  expect(missingFile.status()).toBe(400);
+
+  // Defense-in-depth: even if DB row exists without transcript, verify MUST fail (409)
+  await db.query(
+    "insert into applications(e,uid,info,transcript) values($1,$2,$3,null)",
+    [
+      openEventId,
+      baunUid,
+      {
+        faculty: "Mühendislik Fakültesi",
+        department: "Bilgisayar Mühendisliği",
+        student: "202413709055",
+        phone: "05551112233",
+        grade: "2",
+        gpa: 3.2,
+        category: "Programcı",
+        baunEmail: true,
+      },
+    ],
+  );
 
   const verifyWithoutPdf = await orgCtx.post("/api/verify", {
     headers,

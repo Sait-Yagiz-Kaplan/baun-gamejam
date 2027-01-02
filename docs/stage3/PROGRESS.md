@@ -53,3 +53,31 @@ Running 42 tests using 1 worker
   42 passed (21.9s)
 ```
 - **Çözülemeyenler / Harici bağımlılıklar:** Gerçek `@ogr.balikesir.edu.tr` e-posta kutusu doğrulaması canlı SMTP/üniversite erişimi gerektirir; yerel testlerde yalnızca sentetik `@ogr.balikesir.edu.test` kullanıldı. `01.f` (SMTP retry), `16.d` (tüm belge rol/QR akışı) ve `22.d` (tam IDOR matrisi) sıradaki gruplarda tamamlanacak.
+
+## Grup 2 — Başvuru Zorunlu Alanlar ve Transkript (10 MB)
+
+- **Kapsanan madde ID'leri:** `R015` (`03.a`), `R016` (`03.b`), `R017` (`03.c`), `R018` (`03.d`), `R020` (`03.f`), `R021` (`03.g`), `R022` (`03.h`), `R023` (`03.i`), `R024` (`03.j`), `R025` (`04.a`), `R027` (`04.c`), `R028` (`04.d`), `R029` (`04.e`), `R030` (`04.f`), `R031` (`04.g`), `R032` (`04.h`); Kabul: `ACC-01`, `ACC-03`
+- **Yapılan değişiklikler:**
+  - `db/004.sql`: `reviews.note` özel değerlendirme notu ve `files.size_bytes` boyut kaydı.
+  - `lib/files.ts`: Transkript PDF yüklemeleri için sıkı 10 MB (`10485760` byte) sınır kontrolü (`content-length` ve gerçek buffer uzunluğu; aşımında doğrudan HTTP 413).
+  - `packages/domain/index.mjs`: `isValidPhone`, `normalizeGpa`, `VALID_GRADES`, `VALID_CATEGORIES`, `DEFAULT_BAUN_CATALOG`, `parseQuestionDefs`, `computePriorityScore`.
+  - `lib/actions.ts`: `apply` ve `updateApplication` işlemlerinde zorunlu ad-soyad, telefon, fakülte/yüksekokul, bölüm, sınıf, GNO (0.00–4.00), kategori (`Programcı`/`Tasarımcı`), zorunlu PDF transkript (≤10 MB) ve isteğe bağlı deneyim/teknoloji/motivasyon alanları; `review` için organizatör özel notu (`note`); dinamik soru opsiyonellik desteği ve yönetilebilir `faculties`/öncelik yapılandırması.
+  - `lib/read.ts`: 2./3. sınıf ve önceki yıl ret öncelik puanı ile deterministik aday sıralaması, önerilen `Asil`/`Yedek` etiketi, gizli organizatör notları ve sunucu tarafı aday filtreleri (`appState`, `appCategory`, `appGrade`, `appFaculty`, `appSearch`).
+  - `app/page.tsx`: Güncellenmiş başvuru ve başvuru güncelleme formları, adaylar ekranında öncelik/not görünümü ve filtrelenmiş aday CSV/Excel dışa aktarımı.
+  - `tests/group2-compliance.spec.ts`, `tests/unit.spec.ts`, `tests/api.spec.ts`, `tests/group1-compliance.spec.ts`.
+- **Kontrol/Lint/Build:** `tsc --noEmit`: exit 0; `eslint app lib`: exit 0; `next build`: exit 0.
+- **Test çıktısı (`node scripts/test.mjs`):**
+```text
+İzole şema test_eb9241ca6117b56b
+Veritabanı hazır
+Running 45 tests using 1 worker
+  ok  1..24 tests\api.spec.ts (24/24 passed)
+  ok 25..30 tests\browser.spec.ts (6/6 passed; 40 seri istek p50 / p95 (ms) 9.84 10.97)
+  ok 31..32 tests\flows.spec.ts (2/2 passed)
+  ok 33..36 tests\group1-compliance.spec.ts (4/4 passed)
+  ok 37 tests\group2-compliance.spec.ts › G2-01 Transkript PDF 10 MB sınırı (10 MiB+1 geçerli PDF 413, geçerli PDF 200) ve zorunlu başvuru alanları (649ms)
+  ok 38 tests\group2-compliance.spec.ts › G2-02 2./3. sınıf önceliği, önceki yıl ret önceliği (ACC-03), özel organizatör notu ve sunucu tarafı filtreleme (2.4s)
+  ok 39..45 tests\unit.spec.ts (7/7 passed)
+  45 passed (26.6s)
+```
+- **Çözülemeyenler:** `03.j` (başvuru e-postasının yerel SMTP sink üzerinden gerçek gönderim ve tekrar deneme kanıtı) Grup 4 kapsamında doğrulanacak.

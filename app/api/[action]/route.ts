@@ -9,7 +9,14 @@ export async function GET(r: NextRequest, { params }: Context) {
   const { action } = await params,
     p = r.nextUrl.searchParams;
   return run(r, async (q, u) => {
-    if (action === "state") return read(q, u, p.get("e"));
+    if (action === "state")
+      return read(q, u, p.get("e"), {
+        appState: p.get("appState"),
+        appCategory: p.get("appCategory"),
+        appGrade: p.get("appGrade"),
+        appFaculty: p.get("appFaculty"),
+        appSearch: p.get("appSearch"),
+      });
     if (action === "file") return download(q, u, id(p.get("id")));
     if (action === "verify" || action === "pdf") {
       const [row] = await q(

@@ -5,6 +5,10 @@ import {
   password,
   isBaunEmail,
   isValidStudentNumber,
+  isValidPhone,
+  normalizeGpa,
+  parseQuestionDefs,
+  computePriorityScore,
   maskName,
   sanitizeAudit,
 } from "../packages/domain/index.mjs";
@@ -53,4 +57,21 @@ test("Kişisel veri maskeleme ve denetim kaydı temizleme", () => {
   expect(clean.qr).toBeUndefined();
   expect((clean.nested as Record<string, unknown>).secretKey).toBeUndefined();
   expect((clean.nested as Record<string, unknown>).note).toBe("ok");
+});
+test("Telefon, GNO, dinamik soru ve öncelik puanı kuralları", () => {
+  expect(isValidPhone("05551234567")).toBe(true);
+  expect(isValidPhone("+90 555 123 45 67")).toBe(true);
+  expect(isValidPhone("12345")).toBe(false);
+  expect(normalizeGpa("3.45")).toBe(3.45);
+  expect(normalizeGpa("3,5")).toBe(3.5);
+  expect(normalizeGpa("4.01")).toBeNull();
+  expect(normalizeGpa("-1")).toBeNull();
+  const qs = parseQuestionDefs("Zorunlu soru, Opsiyonel soru?, Tip|textarea|optional");
+  expect(qs).toHaveLength(3);
+  expect(qs[0].required).toBe(true);
+  expect(qs[1].required).toBe(false);
+  expect(qs[2].required).toBe(false);
+  expect(qs[2].fieldType).toBe("textarea");
+  expect(computePriorityScore(80, "2", 1, 5, 5).priorityScore).toBe(90);
+  expect(computePriorityScore(80, "1", 0, 5, 5).priorityScore).toBe(80);
 });

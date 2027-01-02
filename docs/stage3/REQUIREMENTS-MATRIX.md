@@ -24,24 +24,24 @@
 | R012 | 02.f | G5 | Etkinliğe özgü logo, kapak, arka plan, renk, font ve ana sayfa düzeni | Eksik | Eksik | `app/page.tsx` `art()` sabit `/scene*.png`; `config.color`; `app/globals.css` | F etkinlik/tema, UI |
 | R013 | 02.g | G5 | Sponsor, eğitmen/organizatör gösterimi, SSS, geri sayım ve yayın önizlemesi | Kısmi | Kısmi | `app/page.tsx` `summary`, `timer`, `evFields`; `lib/actions.ts:209–229` | F etkinlik |
 | R014 | 02.h | G5 | Eski etkinlik tema/ayarlarının yeni etkinlikten etkilenmemesi | Tamamlandı | Tamamlandı | `events.config`; `lib/actions.ts:132–206`; targeted acceptance 20 PASS, eski tema ve kopya tema DB’de ayrı doğrulandı | F etkinlik, Test iş kuralı |
-| R015 | 03.a | G2 | Zorunlu ad-soyad, öğrenci numarası ve iletişim telefonu | Hatalı | Hatalı | Hesapta `name/email`; başvuru formu `app/page.tsx` 1161 sonrası; `lib/actions.ts:234–254` | F başvuru |
-| R016 | 03.b | G2 | Fakülte/yüksekokul, bölüm, sınıf, GNO ve kategori | Hatalı | Hatalı | `app/page.tsx` başvuru alanları; `lib/actions.ts:238–249` | F başvuru |
-| R017 | 03.c | G2 | Transkript PDF, en fazla 10 MB | Hatalı | Hatalı | `lib/files.ts:32–33` `size <= 15 * 1024 * 1024`; targeted supplemental 10 MiB+1 invalid bytes returned 415 | F başvuru, G dosya |
-| R018 | 03.d | G2 | GitHub, portfolyo, deneyim/teknoloji ve motivasyon alanları | Kısmi | Kısmi | `app/page.tsx` alanlar; `lib/actions.ts:238–249` | F başvuru |
+| R015 | 03.a | G2 | Zorunlu ad-soyad, öğrenci numarası ve iletişim telefonu | Hatalı | Tamamlandı | G2: Zorunlu ad-soyad, 9-12 hane öğrenci no, telefon doğrulaması; G2-01 + unit | F başvuru |
+| R016 | 03.b | G2 | Fakülte/yüksekokul, bölüm, sınıf, GNO ve kategori | Hatalı | Tamamlandı | G2: Zorunlu fakülte/yüksekokul, bölüm, sınıf, GNO (0-4), Programcı/Tasarımcı kategori; G2-01 | F başvuru |
+| R017 | 03.c | G2 | Transkript PDF, en fazla 10 MB | Hatalı | Tamamlandı | G2: Zorunlu PDF transkript ve 10 MB (10485760 B) sınır: 10 MiB+1 geçerli PDF HTTP 413; G2-01 | F başvuru, G dosya |
+| R018 | 03.d | G2 | GitHub, portfolyo, deneyim/teknoloji ve motivasyon alanları | Kısmi | Tamamlandı | G2: İsteğe bağlı GitHub, portfolyo, deneyim, teknolojiler, motivasyon alanları; G2-01 | F başvuru |
 | R019 | 03.e | G1 | Yalnız BAÜN öğrencisi olma ve üniversite e-postası doğrulama | Hatalı | Tamamlandı | G1: Yalnız BAÜN domain (@ogr.balikesir.edu.tr/@balikesir.edu.tr; DEMO=1 sentetik .test), 9-12 hane öğrenci no, transkritsiz verify 409, manuel onay/ret kaydı (OBS yok); G1-01. Canlı kurumsal posta teslimi üretim ortamı gerektirir | F başvuru, G kimlik |
-| R020 | 03.f | G2 | OBS yok varsayımı ve fakülte/bölüm listeleri | Kısmi | Kısmi | `lib/actions.ts:238–249`; başvuru `school`, `department` serbest metin | F başvuru, A yapılandırma |
-| R021 | 03.g | G2 | Dinamik alan/zorunluluk ayarı | Kısmi | Kısmi | `config.questions`; `app/page.tsx` `dynamic()`; `lib/actions.ts:244–249` | F başvuru, A yapılandırma |
-| R022 | 03.h | G2 | Mükerrer başvuru engeli | Tamamlandı | Tamamlandı | `db/001.sql:8` PK `(e,uid)`; API test 04; targeted 01 | F başvuru, A bütünlük |
-| R023 | 03.i | G2 | Süre içinde başvuru güncelleme ve sonuç takibi | Kısmi | Kısmi | `lib/actions.ts:234–254`, `decide/accept`; UI panel | F başvuru |
-| R024 | 03.j | G2 | Başvuru alındı e-postası | Kısmi | Kısmi | `actions.ts:97–100`; `scripts/worker.mjs` | F başvuru/bildirim |
-| R025 | 04.a | G2 | Filtreleme ve transkript inceleme | Kısmi | Kısmi | `app/page.tsx` Adaylar/Filtrele/Transkript; `lib/files.ts` sahiplik | F seçim, Test/perf |
+| R020 | 03.f | G2 | OBS yok varsayımı ve fakülte/bölüm listeleri | Kısmi | Tamamlandı | G2: OBS yok varsayımı + yönetilebilir BAÜN fakülte/bölüm kataloğu (config.faculties); G2-01 | F başvuru, A yapılandırma |
+| R021 | 03.g | G2 | Dinamik alan/zorunluluk ayarı | Kısmi | Tamamlandı | G2: parseQuestionDefs ile dinamik soru tipi ve zorunlu/opsiyonel ayarları; unit + G2-01 | F başvuru, A yapılandırma |
+| R022 | 03.h | G2 | Mükerrer başvuru engeli | Tamamlandı | Tamamlandı | G2: DB PK (e,uid) + eşzamanlı POST 200/409; API 04 | F başvuru, A bütünlük |
+| R023 | 03.i | G2 | Süre içinde başvuru güncelleme ve sonuç takibi | Kısmi | Tamamlandı | G2: POST /api/updateApplication ile süre içinde güncelleme ve transkript değişiminde yeniden doğrulama; G2-01 | F başvuru |
+| R024 | 03.j | G2 | Başvuru alındı e-postası | Kısmi | Kısmi | G2: Başvuru alındı mesajı kuyruğa ekleniyor; yerel SMTP teslim/retry testi G4 kapsamında | F başvuru/bildirim |
+| R025 | 04.a | G2 | Filtreleme ve transkript inceleme | Kısmi | Tamamlandı | G2: Sunucu tarafı aday filtreleme (appCategory/appGrade/appFaculty/appState/appSearch) + transkript erişimi; G2-02 | F seçim, Test/perf |
 | R026 | 04.b | G6 | GitHub API ve portfolyo değerlendirme | Eksik | Eksik | `lib/actions.ts:238–249` yalnız URL saklıyor; paketlerde GitHub istemcisi yok | F seçim |
-| R027 | 04.c | G2 | Organizatörlerin bağımsız puanı ve özel notları | Kısmi | Kısmi | `reviews(e,applicant,uid)` `db/001.sql`; `actions.ts` review | F seçim |
-| R028 | 04.d | G2 | Dinamik kriter ve ağırlık | Kısmi | Kısmi | `criteria()` `lib/actions.ts`; `packages/domain/index.mjs` weighted | F seçim, A yapılandırma |
-| R029 | 04.e | G2 | 2. ve 3. sınıf önceliği | Eksik | Eksik | Başvuru şemasında sınıf yok; `actions.ts:238–249` | F seçim |
-| R030 | 04.f | G2 | Önceki yıllarda ret tespiti ve önceliği | Kısmi | Kısmi | `lib/read.ts` eski ret sayısı; targeted 03 DB/API | F seçim |
-| R031 | 04.g | G2 | Puan sıralama, asil/yedek listesi, gerekçeli manuel karar | Kısmi | Kısmi | `read.ts` `score desc`; `actions.ts:287–310`; `scripts/tasks.mjs` | F seçim/kabul |
-| R032 | 04.h | G2 | Dışa aktarma | Kısmi | Kısmi | `app/page.tsx` `csv`/`excel` indirimi | F seçim, F rapor |
+| R027 | 04.c | G2 | Organizatörlerin bağımsız puanı ve özel notları | Kısmi | Tamamlandı | G2: reviews.note ile organizatör bağımsız puanı ve gizli özel notları (adaylardan izole); G2-02 | F seçim |
+| R028 | 04.d | G2 | Dinamik kriter ve ağırlık | Kısmi | Tamamlandı | G2: Dinamik ölçüt/ağırlık ve ağırlıklı puanlama; API 05 + unit | F seçim, A yapılandırma |
+| R029 | 04.e | G2 | 2. ve 3. sınıf önceliği | Eksik | Tamamlandı | G2: 2. ve 3. sınıf yapılandırılabilir öncelik puanı (priorityBonusGrade) ve sıralama; G2-02 | F seçim |
+| R030 | 04.f | G2 | Önceki yıllarda ret tespiti ve önceliği | Kısmi | Tamamlandı | G2: Önceki yıl ret tespiti + yapılandırılabilir öncelik puanı (priorityBonusRejected) ve sıralama; G2-02 (ACC-03) | F seçim |
+| R031 | 04.g | G2 | Puan sıralama, asil/yedek listesi, gerekçeli manuel karar | Kısmi | Tamamlandı | G2: Öncelik puanlı sıralama, önerilen Asil/Yedek ve gerekçeli manuel karar; G2-02 + API 06/08 | F seçim/kabul |
+| R032 | 04.h | G2 | Dışa aktarma | Kısmi | Tamamlandı | G2: Adaylar ekranında filtrelenmiş aday CSV ve Excel dışa aktarımı; app/page.tsx | F seçim, F rapor |
 | R033 | 05.a | G4 | Kabulde otomatik hesap açma ve kabul e-postası | Kısmi | Kısmi | `actions.ts:287–316`; `scripts/worker.mjs`; `users` | F kabul |
 | R034 | 05.b | G4 | Tek kullanımlık geçici parola veya süreli aktivasyon | Kısmi | Kısmi | `lib/core.ts:125–234`; `tickets` tek kullanım | F kabul, G kimlik |
 | R035 | 05.c | G4 | Katılım onayı/ret, son tarih ve süresi dolmuş davet | Kısmi | Kısmi | `actions.ts:287–316`; `scripts/tasks.mjs` | F kabul |
@@ -163,9 +163,9 @@
 
 | Kabul ID | Beklenen Davranış | Hedef Grup | Aşama 2 Durum | Aşama 3 Durum | Kanıt / Test |
 |---|---|---|---|---|---|
-| ACC-01 | Duplicate application rejected | G2 | Tamamlandı | Tamamlandı | Targeted raw PASS: first HTTP 200, duplicate HTTP 409, exactly one application row. |
+| ACC-01 | Duplicate application rejected | G2 | Tamamlandı | Tamamlandı | G2: Eşzamanlı mükerrer başvuru 200/409 + DB PK (e,uid); API 04 |
 | ACC-02 | Concurrent admissions cannot exceed the final seat | G3 | Kısmi | Kısmi | Targeted raw PASS, but races two invitation decisions, not two invited participants accepting the final remaining place. Exact criterion remains partial. |
-| ACC-03 | Previously rejected applicant recognized | G2 | Kısmi | Kısmi | Targeted raw PASS: previous rejection count surfaced as 1. Automatic prioritization is not implemented/proven. |
+| ACC-03 | Previously rejected applicant recognized | G2 | Kısmi | Tamamlandı | G2: Önceki yıl ret tespiti (rejected=1) ve otomatik öncelik sıralaması doğrulandı; G2-02 |
 | ACC-04 | Admission persists on email failure and email can be retried | G4 | Kısmi | Kısmi | Targeted raw NOT_RUN: decision persisted and one notification queued; worker/SMTP failure and retry not simulated. |
 | ACC-05 | Temporary credential cannot be reused | G4 | Kısmi | Kısmi | Targeted raw PASS: synthetic account activated once (HTTP 200), token reuse rejected (HTTP 400). This is activation, not acceptance-issued credentials. |
 | ACC-06 | Unauthorized access to another applicant's transcript denied | G6 | Tamamlandı | Tamamlandı | Targeted raw PASS: owner HTTP 200, another synthetic applicant HTTP 403, transcript foreign key/binding observed. |

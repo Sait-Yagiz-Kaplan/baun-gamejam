@@ -1,8 +1,20 @@
-import { Q, id, check, demo, json } from "./core";
+import { Q, id, demo, json } from "./core";
+import {
+  DEFAULT_BAUN_CATALOG,
+  computePriorityScore,
+} from "../packages/domain/index.mjs";
+export type ReadFilters = {
+  appState?: string | null;
+  appCategory?: string | null;
+  appGrade?: string | null;
+  appFaculty?: string | null;
+  appSearch?: string | null;
+};
 export async function read(
   q: Q,
   u: Record<string, string>,
   eid: string | null,
+  filters: ReadFilters = {},
 ) {
   const uid = u.id || null;
   const events = await q(
@@ -64,12 +76,67 @@ export async function read(
     team = me?.team || null,
     staff =
       org || ev.roles.some((r: string) => ["Eğitmen", "Yardımcı"].includes(r));
-  const apps = org
+  const rawApps = org
     ? await q(
-        `select a.*,u.name,u.email,(select avg(score)::numeric(5,2) from reviews where e=a.e and applicant=a.uid) score,(select count(*) from applications where e<>a.e and uid=a.uid and state='Ret') rejected from applications a join users u on u.id=a.uid where a.e=$1 order by score desc nulls last,a.created`,
+        `select a.*,u.name,u.email,
+         (select avg(score)::numeric(5,2) from reviews where e=a.e and applicant=a.uid) score,
+         (select count(*)::int from applications where e<>a.e and uid=a.uid and state='Ret') rejected,
+         coalesce((select json_agg(json_build_object('uid',r.uid,'reviewer',ru.name,'score',r.score,'marks',r.marks,'note',r.note) order by ru.name) from reviews r join users ru on ru.id=r.uid where r.e=a.e and r.applicant=a.uid), '[]'::json) reviews
+         from applications a join users u on u.id=a.uid where a.e=$1`,
         e,
       )
     : [];
+  const gradeBonus = Number(ev.config?.priorityBonusGrade ?? 5);
+  const rejBonus = Number(ev.config?.priorityBonusRejected ?? 5);
+  const rankedApps = rawApps
+    .map((a) => {
+      const p = computePriorityScore(
+        Number(a.score || 0),
+        a.info?.grade || "",
+        Number(a.rejected || 0),
+        gradeBonus,
+        rejBonus,
+      );
+      return {
+        ...a,
+        grade_priority: p.gradePriority,
+        has_prior_rejection: p.hasPriorRejection,
+        priority_score: p.priorityScore,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.priority_score - a.priority_score ||
+        Number(b.score ?? -1) - Number(a.score ?? -1) ||
+        Number(b.has_prior_rejection) - Number(a.has_prior_rejection) ||
+        Number(b.grade_priority) - Number(a.grade_priority) ||
+        Date.parse(a.created) - Date.parse(b.created),
+    )
+    .map((a, idx) => ({
+      ...a,
+      rank: idx + 1,
+      suggested_list: idx < Number(ev.seats || 0) ? "Asil" : "Yedek",
+    }));
+  const apps = rankedApps.filter((a) => {
+    if (filters.appState && a.state !== filters.appState) return false;
+    if (filters.appCategory && a.info?.category !== filters.appCategory)
+      return false;
+    if (filters.appGrade && a.info?.grade !== filters.appGrade) return false;
+    if (filters.appFaculty && a.info?.faculty !== filters.appFaculty)
+      return false;
+    if (filters.appSearch) {
+      const term = filters.appSearch.toLocaleLowerCase("tr");
+      const hay = JSON.stringify({
+        name: a.name,
+        email: a.email,
+        student: a.info?.student,
+        faculty: a.info?.faculty,
+        department: a.info?.department,
+      }).toLocaleLowerCase("tr");
+      if (!hay.includes(term)) return false;
+    }
+    return true;
+  });
   const people =
     staff || member
       ? await q(
@@ -185,6 +252,7 @@ export async function read(
     inbox,
     u,
     effectiveRoles,
+    catalog: ev.config?.faculties || DEFAULT_BAUN_CATALOG,
     ev,
     org,
     staff,

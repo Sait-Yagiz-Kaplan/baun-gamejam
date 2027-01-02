@@ -19,6 +19,11 @@ import {
   token,
   isBaunEmail,
   isValidStudentNumber,
+  isValidPhone,
+  normalizeGpa,
+  VALID_GRADES,
+  VALID_CATEGORIES,
+  parseQuestionDefs,
   sanitizeAudit,
 } from "../packages/domain/index.mjs";
 import QRCode from "qrcode";
@@ -221,7 +226,8 @@ export async function mutate(
       check(/^#[0-9a-f]{6}$/i.test(b.color));
       criteria(b.criteria);
       criteria(b.rubric);
-      const cfg = {
+      const cfg: Record<string, unknown> = {
+        ...c,
         description: str(b.description),
         place: str(b.place),
         theme: str(b.theme),
@@ -232,7 +238,33 @@ export async function mutate(
         creative: str(b.creative),
         threshold: num(b.threshold, 100, 0),
         certificate: str(b.certificate),
+        priorityBonusGrade:
+          b.priorityBonusGrade !== undefined && b.priorityBonusGrade !== ""
+            ? num(b.priorityBonusGrade, 50, 0)
+            : Number(c?.priorityBonusGrade ?? 5),
+        priorityBonusRejected:
+          b.priorityBonusRejected !== undefined &&
+          b.priorityBonusRejected !== ""
+            ? num(b.priorityBonusRejected, 50, 0)
+            : Number(c?.priorityBonusRejected ?? 5),
       };
+      if (b.faculties) {
+        try {
+          const parsed = JSON.parse(b.faculties);
+          check(
+            parsed && typeof parsed === "object" && !Array.isArray(parsed),
+            "Fakülte/bölüm listesi geçerli JSON nesnesi olmalı.",
+            400,
+          );
+          cfg.faculties = parsed;
+        } catch (err) {
+          if (err instanceof Problem) throw err;
+          throw new Problem(
+            "Fakülte/bölüm listesi geçerli JSON biçiminde olmalıdır.",
+            400,
+          );
+        }
+      }
       const args = [
         str(b.title, 80),
         b.status,
@@ -307,12 +339,19 @@ export async function mutate(
       detail.target = person.id;
       break;
     }
-    case "apply": {
+    case "apply":
+    case "updateApplication": {
       check(
         live && now >= ev.opens && now < ev.closes && !roles.includes("Jüri"),
         "Başvuru alınmıyor.",
         409,
       );
+      if (a === "updateApplication")
+        check(
+          me && me.state === "İncelemede",
+          "Başvuru yalnızca inceleme aşamasında güncellenebilir.",
+          409,
+        );
       check(
         isBaunEmail(u.email, demo, env.BAUN_EMAIL_DOMAINS),
         "Yalnızca Balıkesir Üniversitesi (@ogr.balikesir.edu.tr / @balikesir.edu.tr) e-posta adresi ile başvuru yapılabilir.",
@@ -324,16 +363,55 @@ export async function mutate(
         "Geçerli bir BAÜN öğrenci numarası (9-12 rakam) girin.",
         400,
       );
+      const phone = str(b.phone, 30);
+      check(
+        isValidPhone(phone),
+        "Geçerli bir telefon numarası girin (örn. 05XXXXXXXXX).",
+        400,
+      );
+      const grade = str(b.grade, 30);
+      check(
+        VALID_GRADES.includes(grade),
+        "Geçerli bir sınıf seçin (Hazırlık, 1, 2, 3, 4, Yüksek Lisans).",
+        400,
+      );
+      const gpa = normalizeGpa(b.gpa);
+      check(gpa !== null, "GNO 0.00 ile 4.00 arasında olmalıdır.", 400);
+      const category = str(b.category, 30);
+      check(
+        VALID_CATEGORIES.includes(category),
+        "Kategori Programcı veya Tasarımcı olmalıdır.",
+        400,
+      );
+      const faculty = str(b.faculty || b.school, 120);
+      const department = str(b.department, 120);
+      const fullName = str(b.fullName || u.name, 80);
+      const qDefs = parseQuestionDefs(String(c.questions || ""));
+      const answers = qDefs.map((qd) =>
+        qd.required
+          ? str(b[qd.key], 1500)
+          : b[qd.key]
+            ? str(b[qd.key], 1500)
+            : "",
+      );
       const info = {
-        school: str(b.school),
-        department: str(b.department),
+        fullName,
+        email: u.email,
+        phone,
+        school: str(b.school || "Balıkesir Üniversitesi", 120),
+        faculty,
+        department,
         student: studentNo,
-        skill: str(b.skill),
+        grade,
+        gpa,
+        category,
+        skill: b.skill ? str(b.skill, 80) : category,
         github: url(b.github),
         portfolio: url(b.portfolio),
-        answers: String(c.questions)
-          .split(",")
-          .map((_, i) => str(b["q" + i], 1500)),
+        experience: b.experience ? str(b.experience, 1500) : "",
+        technologies: b.technologies ? str(b.technologies, 500) : "",
+        motivation: b.motivation ? str(b.motivation, 1500) : "",
+        answers,
         academic: true,
         baunEmail: true,
         baunDomainType: u.email.endsWith(".test")
@@ -341,21 +419,47 @@ export async function mutate(
           : "institutional",
         obsIntegration: false,
       };
-      if (b.file)
+      if (a === "apply") {
+        check(b.file, "Transkript PDF belgesi yüklenmesi zorunludur.", 400);
+      }
+      let transcriptId: string | null = me?.transcript || null;
+      if (b.file) {
         await one(
-          "select 1 from files where e=$1 and uid=$2 and id=$3 and mime='application/pdf'",
+          "select 1 from files where e=$1 and uid=$2 and id=$3 and mime='application/pdf' and coalesce(size_bytes, octet_length(data), 0)<=10485760",
           e,
           uid,
           id(b.file),
         );
-      await q(
-        "insert into applications(e,uid,info,transcript,verification_status,verification_method) values($1,$2,$3,$4,'Beklemede','manual_pending')",
-        e,
-        uid,
-        info,
-        b.file || null,
+        transcriptId = b.file;
+      }
+      check(
+        transcriptId,
+        "Transkript PDF belgesi yüklenmesi zorunludur.",
+        400,
       );
-      await notify(uid, "Başvurunuz alındı.");
+      if (a === "apply") {
+        await q(
+          "insert into applications(e,uid,info,transcript,verification_status,verification_method) values($1,$2,$3,$4,'Beklemede','manual_pending')",
+          e,
+          uid,
+          info,
+          transcriptId,
+        );
+        await notify(uid, "Başvurunuz alındı.");
+      } else {
+        const transcriptChanged = !!(b.file && b.file !== me.transcript);
+        await q(
+          transcriptChanged
+            ? "update applications set info=$3,transcript=$4,verified=false,verification_status='Beklemede',verification_method='manual_pending',verification_note='',verified_by=null,verified_at=null where e=$1 and uid=$2"
+            : "update applications set info=$3 where e=$1 and uid=$2",
+          e,
+          uid,
+          info,
+          ...(transcriptChanged ? [transcriptId] : []),
+        );
+        detail.transcriptChanged = transcriptChanged;
+        await notify(uid, "Başvurunuz güncellendi.");
+      }
       break;
     }
     case "verify": {
@@ -411,16 +515,20 @@ export async function mutate(
       detail.note = note;
       break;
     }
-    case "review":
+    case "review": {
       check(org && uid !== b.uid);
+      const reviewNote = b.note ? str(b.note, 1000) : "";
       await q(
-        "insert into reviews values($1,$2,$3,$4,$5) on conflict(e,applicant,uid) do update set marks=excluded.marks,score=excluded.score",
+        "insert into reviews(e,applicant,uid,marks,score,note) values($1,$2,$3,$4,$5,$6) on conflict(e,applicant,uid) do update set marks=excluded.marks,score=excluded.score,note=excluded.note",
         e,
         id(b.uid),
         uid,
         ...marks(c.criteria),
+        reviewNote,
       );
+      detail.hasNote = !!reviewNote;
       break;
+    }
     case "decide": {
       check(
         org && uid !== b.uid && ["Davet", "Yedek", "Ret"].includes(b.state),

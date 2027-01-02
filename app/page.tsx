@@ -46,7 +46,22 @@ type EventInfo = {
   config: Dict;
   roles: string[];
 };
-type Row = Dict & { info: Dict; body: Dict; details: Dict };
+type Row = Dict & {
+  info: Dict;
+  body: Dict;
+  details: Dict;
+  reviews?: Array<{
+    uid: string;
+    reviewer: string;
+    score: string;
+    marks: number[];
+    note: string;
+  }>;
+  rank?: number;
+  suggested_list?: string;
+  priority_score?: number;
+  grade_priority?: boolean;
+};
 type State = {
   player: string;
   demo: boolean;
@@ -55,6 +70,7 @@ type State = {
   member: boolean;
   judge: boolean;
   effectiveRoles?: string[];
+  catalog?: Record<string, string[]>;
   events: EventInfo[];
   ev: EventInfo;
   u: Dict;
@@ -112,9 +128,19 @@ const fields: Dict = {
   password: "Parola",
   currentPassword: "Mevcut parola",
   decision: "Doğrulama kararı",
+  fullName: "Ad soyad",
+  phone: "Telefon (05XXXXXXXXX)",
+  faculty: "Fakülte / Yüksekokul",
   school: "Üniversite",
   department: "Bölüm",
   student: "Öğrenci numarası",
+  grade: "Sınıf",
+  gpa: "Genel Not Ortalaması (0.00–4.00)",
+  experience: "Önceki oyun geliştirme deneyimi",
+  technologies: "Bilinen teknoloji ve araçlar",
+  motivation: "Katılım motivasyonu",
+  priorityBonusGrade: "2./3. sınıf öncelik puanı",
+  priorityBonusRejected: "Önceki yıl ret öncelik puanı",
   github: "GitHub",
   portfolio: "Portfolyo",
   text: "Açıklama",
@@ -381,76 +407,125 @@ export default function Page() {
         );
         return;
       }
-      if (a === "excel" || a === "csv") {
-        const rows = [
-          [
-            "Etkinlik",
-            "Başvuru",
-            "Katılım",
-            "Takım",
-            "Oyun",
-            "Ret",
-            "Davet",
-            "Yedek",
-            "Eğitim (dk)",
-            "Hakediş (TL)",
-            "Gelir (TL)",
-            "Diğer gider (TL)",
-            "Onaylı puan",
-            "Beklenen puan",
-          ],
-          ...all.map((v) => [
-            v.title,
-            v.applicants,
-            v.participants,
-            v.teams,
-            v.games,
-            ...[
-              "rejected",
-              "invited",
-              "reserve",
-              "minutes",
-              "fees",
-              "income",
-              "outlay",
-              "scored",
-              "expected",
-            ].map((k) => v.metrics?.[k] ?? ""),
-          ]),
-        ];
-        const blob =
-          a === "csv"
-            ? new Blob(
-                [
-                  "\ufeff" +
-                    rows
-                      .map((r) =>
-                        r
-                          .map(
-                            (c) =>
-                              '"' +
-                              String(c)
-                                .replace(/^[=+@-]/, "'$&")
-                                .replaceAll('"', '""') +
-                              '"',
-                          )
-                          .join(";"),
-                      )
-                      .join("\r\n"),
-                ],
-                { type: "text/csv" },
+      if (
+        a === "excel" ||
+        a === "csv" ||
+        a === "candidatesCsv" ||
+        a === "candidatesExcel"
+      ) {
+        const isCand = a === "candidatesCsv" || a === "candidatesExcel";
+        const rows = isCand
+          ? [
+              [
+                "Sıra",
+                "Önerilen Liste",
+                "Ad Soyad",
+                "E-posta",
+                "Telefon",
+                "Öğrenci No",
+                "Fakülte",
+                "Bölüm",
+                "Sınıf",
+                "GNO",
+                "Kategori",
+                "Doğrulama",
+                "Puan",
+                "Öncelik Puanı",
+                "Önceki Ret",
+                "Durum",
+                "Gerekçe",
+              ],
+              ...apps.filter(matches).map((x) => [
+                x.rank ?? "",
+                x.suggested_list ?? "",
+                x.info?.fullName || x.name,
+                x.email,
+                x.info?.phone || "",
+                x.info?.student || "",
+                x.info?.faculty || x.info?.school || "",
+                x.info?.department || "",
+                x.info?.grade || "",
+                x.info?.gpa ?? "",
+                x.info?.category || x.info?.skill || "",
+                x.verification_status || (x.verified ? "Doğrulandı" : "Beklemede"),
+                x.score ?? "",
+                x.priority_score ?? "",
+                x.rejected ?? 0,
+                x.state,
+                x.reason || "",
+              ]),
+            ]
+          : [
+              [
+                "Etkinlik",
+                "Başvuru",
+                "Katılım",
+                "Takım",
+                "Oyun",
+                "Ret",
+                "Davet",
+                "Yedek",
+                "Eğitim (dk)",
+                "Hakediş (TL)",
+                "Gelir (TL)",
+                "Diğer gider (TL)",
+                "Onaylı puan",
+                "Beklenen puan",
+              ],
+              ...all.map((v) => [
+                v.title,
+                v.applicants,
+                v.participants,
+                v.teams,
+                v.games,
+                ...[
+                  "rejected",
+                  "invited",
+                  "reserve",
+                  "minutes",
+                  "fees",
+                  "income",
+                  "outlay",
+                  "scored",
+                  "expected",
+                ].map((k) => v.metrics?.[k] ?? ""),
+              ]),
+            ];
+        const isCsv = a === "csv" || a === "candidatesCsv";
+        const blob = isCsv
+          ? new Blob(
+              [
+                "\ufeff" +
+                  rows
+                    .map((r) =>
+                      r
+                        .map(
+                          (c) =>
+                            '"' +
+                            String(c)
+                              .replace(/^[=+@-]/, "'$&")
+                              .replaceAll('"', '""') +
+                            '"',
+                        )
+                        .join(";"),
+                    )
+                    .join("\r\n"),
+              ],
+              { type: "text/csv" },
+            )
+          : new Blob([
+              await (
+                await import("write-excel-file/browser")
               )
-            : new Blob([
-                await (
-                  await import("write-excel-file/browser")
-                )
-                  .default(rows.map((r) => r.map((value) => ({ value }))))
-                  .toBlob()
-                  .then((v: Blob) => v.arrayBuffer()),
-              ]);
+                .default(rows.map((r) => r.map((value) => ({ value }))))
+                .toBlob()
+                .then((v: Blob) => v.arrayBuffer()),
+            ]);
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
-        link.download = "BAUN-GameJam." + (a === "csv" ? a : "xlsx");
+        link.download =
+          (isCand ? "BAUN-GameJam-Adaylar." : "BAUN-GameJam.") +
+          (isCsv ? "csv" : "xlsx");
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 3000);
         return;
@@ -559,7 +634,7 @@ export default function Page() {
                   type="file"
                   name={k}
                   accept={
-                    a === "apply"
+                    a === "apply" || a === "updateApplication"
                       ? ".pdf"
                       : a === "post"
                         ? ".png,.jpg,.jpeg"
@@ -576,7 +651,14 @@ export default function Page() {
                     </option>
                   ))}
                 </select>
-              ) : ["description", "text", "feedback", "bio"].includes(k) ? (
+              ) : [
+                  "description",
+                  "text",
+                  "feedback",
+                  "bio",
+                  "experience",
+                  "motivation",
+                ].includes(k) ? (
                 <textarea name={k} defaultValue={val} required={req} />
               ) : (
                 <input
@@ -764,7 +846,46 @@ export default function Page() {
   );
   const fee = (d.payments || []).reduce((n, p) => n + Number(p.amount), 0);
   const dynamic = (s: string): Field[] =>
-    s.split(",").map((v, i) => ["q" + i, [], v]);
+    String(s || "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((v, i) => {
+        const [labelPart, , reqPart] = v.split("|").map((p) => p.trim());
+        const optional =
+          labelPart.endsWith("?") ||
+          reqPart?.toLowerCase() === "optional" ||
+          reqPart?.toLowerCase() === "opsiyonel";
+        const cleanLabel = labelPart.replace(/\?$/, "").trim();
+        return [optional ? "q" + i + "?" : "q" + i, [], cleanLabel];
+      });
+  const catalog = d.catalog || {
+    "Mühendislik Fakültesi": ["Bilgisayar Mühendisliği"],
+    "Güzel Sanatlar Fakültesi": ["Grafik Sanatlar"],
+  };
+  const facultyOpts = Object.keys(catalog);
+  const deptOpts = Array.from(new Set(Object.values(catalog).flat()));
+  const applyFields = (isUpdate: boolean): Field[] => [
+    "fullName",
+    "student",
+    "phone",
+    ["faculty", facultyOpts],
+    ["department", deptOpts],
+    ["grade", ["Hazırlık", "1", "2", "3", "4", "Yüksek Lisans"]],
+    "gpa",
+    ["category", ["Programcı", "Tasarımcı"]],
+    "github?",
+    "portfolio?",
+    "experience?",
+    "technologies?",
+    "motivation?",
+    [
+      isUpdate ? "upload?" : "upload",
+      [],
+      isUpdate ? "Yeni Transkript PDF (en fazla 10 MB)" : "Transkript PDF (en fazla 10 MB)",
+    ],
+    ...dynamic(cfg.questions),
+  ];
   const sel: Field = ["uid", personOpts];
   const evFields: Field[] = [
     "title",
@@ -1177,16 +1298,13 @@ export default function Page() {
             entegrasyonu yoktur; öğrencilik durumu transkript PDF belgesi
             üzerinden organizatör tarafından manuel doğrulanır.
           </p>
-          {form("apply", "Başvuruyu gönder", [
-            "school",
-            "department",
-            "student",
-            ["skill", ["Programlama", "Tasarım", "Ses", "Sanat"]],
-            "github?",
-            "portfolio?",
-            ["upload?", [], "Transkript PDF"],
-            ...dynamic(cfg.questions),
-          ])}
+          {form(
+            "apply",
+            "Başvuruyu gönder",
+            applyFields(false),
+            {},
+            { fullName: u.name },
+          )}
         </>
       ) : (
         <p>Başvuru durumu · {me?.state || phase}</p>
@@ -1208,6 +1326,38 @@ export default function Page() {
             <article>
               <h3>{me.state}</h3>
               <p>{me.reason}</p>
+              {me.state === "İncelemede" &&
+                open &&
+                section(
+                  "Başvurumu güncelle",
+                  form(
+                    "updateApplication",
+                    "Başvuruyu güncelle",
+                    applyFields(true),
+                    {},
+                    {
+                      fullName: me.info?.fullName || u.name,
+                      student: me.info?.student || "",
+                      phone: me.info?.phone || "",
+                      faculty: me.info?.faculty || "",
+                      department: me.info?.department || "",
+                      grade: me.info?.grade || "",
+                      gpa: safe(me.info?.gpa),
+                      category: me.info?.category || "",
+                      github: me.info?.github || "",
+                      portfolio: me.info?.portfolio || "",
+                      experience: me.info?.experience || "",
+                      technologies: me.info?.technologies || "",
+                      motivation: me.info?.motivation || "",
+                      ...Object.fromEntries(
+                        (Array.isArray(me.info?.answers)
+                          ? me.info.answers
+                          : []
+                        ).map((ans: string, idx: number) => ["q" + idx, ans]),
+                      ),
+                    },
+                  ),
+                )}
               {me.state === "Davet" && (
                 <>
                   <p>{dt(me.deadline, true)} tarihine kadar yanıtla.</p>
@@ -1550,37 +1700,78 @@ export default function Page() {
         <>
           {stats}
           <div className="row tabs">
-            {["İncelemede", "Davet", "Katılıyor", "Yedek", "Ret"].map((s) => (
+            {["İncelemede", "Davet", "Katılıyor", "Yedek", "Ret", "Programcı", "Tasarımcı"].map((s) => (
               <button
                 key={s}
                 onClick={() => search(filter === s ? "" : s)}
                 className="small"
               >
-                {s} · {apps.filter((x) => x.state === s).length}
+                {s} ·{" "}
+                {
+                  apps.filter(
+                    (x) => x.state === s || x.info?.category === s,
+                  ).length
+                }
               </button>
             ))}
+            {form("candidatesCsv", "Adayları CSV indir")}
+            {form("candidatesExcel", "Adayları Excel indir")}
           </div>
           {find}
           {apps.filter(matches).map((x) => (
             <div key={x.uid}>
               {section(
-                x.name + " · " + x.state + " · " + (x.score || "—"),
+                "#" +
+                  (x.rank || "-") +
+                  " (" +
+                  (x.suggested_list || "—") +
+                  ") " +
+                  x.name +
+                  " · " +
+                  (x.info?.category || x.info?.skill || "—") +
+                  " · " +
+                  x.state +
+                  " · Puan: " +
+                  (x.score || "—") +
+                  " / Öncelik: " +
+                  (x.priority_score ?? "—"),
                 <>
                   <p>
-                    {x.email} ·{" "}
+                    {x.email} · {x.info?.phone || "Telefon yok"} ·{" "}
                     {x.info.baunEmail
                       ? "BAÜN e-postası"
                       : "Kurumsal dışı / Manuel kontrol"}{" "}
                     · Durum: {x.verification_status || "Beklemede"} (
                     {x.verification_method || "manual_pending"}) · {x.rejected}{" "}
-                    eski ret · %{attendance(x.uid)} devam
+                    eski ret {x.grade_priority ? "· 2./3. sınıf öncelikli" : ""}{" "}
+                    · %{attendance(x.uid)} devam
                   </p>
                   {x.verification_note && <p>Doğrulama notu: {x.verification_note}</p>}
                   <p>
-                    {x.info.school} · {x.info.department} · {x.info.student} ·{" "}
-                    {x.info.skill}
+                    {x.info.faculty || x.info.school} · {x.info.department} ·{" "}
+                    {x.info.grade ? x.info.grade + ". sınıf" : "Sınıf yok"} ·
+                    GNO: {safe(x.info.gpa) || "—"} · {x.info.student} ·{" "}
+                    {x.info.category || x.info.skill}
                   </p>
+                  {(x.info.experience || x.info.technologies || x.info.motivation) && (
+                    <p>
+                      {[x.info.experience, x.info.technologies, x.info.motivation]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
                   <p>{safe(x.info.answers)}</p>
+                  {!!x.reviews?.length && (
+                    <div>
+                      <strong>Organizatör değerlendirmeleri (özel):</strong>
+                      {x.reviews.map((rv) => (
+                        <p key={rv.uid}>
+                          {rv.reviewer}: {rv.score} puan{" "}
+                          {rv.note ? "· Özel not: " + rv.note : ""}
+                        </p>
+                      ))}
+                    </div>
+                  )}
                   <div className="row">
                     {x.info.github && <a href={x.info.github}>GitHub</a>}
                     {x.info.portfolio && (
@@ -1604,7 +1795,9 @@ export default function Page() {
                         )
                       )}
                       <p>{cfg.criteria}</p>
-                      {form("review", "Puanla", ["marks"], { uid: x.uid })}
+                      {form("review", "Puanla ve özel not ekle", ["marks", "note?"], {
+                        uid: x.uid,
+                      })}
                       {x.state !== "Katılıyor" &&
                         form(
                           "decide",
