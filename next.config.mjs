@@ -14,8 +14,15 @@ export default {
         source: "/:path*",
         headers: Object.entries({
           "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
           "Referrer-Policy": "no-referrer",
           "Permissions-Policy": "camera=(),microphone=(),geolocation=()",
+          ...(process.env.APP_ORIGIN?.startsWith("https://")
+            ? {
+                "Strict-Transport-Security":
+                  "max-age=31536000; includeSubDomains",
+              }
+            : {}),
           "Content-Security-Policy":
             "default-src 'self'; script-src 'self' 'unsafe-inline'" +
             (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "") +

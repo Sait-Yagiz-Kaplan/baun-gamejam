@@ -14,6 +14,7 @@ import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import { NextRequest } from "next/server";
 import { env, Q, check, id, json, Problem } from "./core";
+import { digest, inspectZipSafety } from "../packages/domain/index.mjs";
 const s3 = env.BUCKET
   ? new S3Client({
       region: env.AWS_REGION || "us-east-1",
@@ -23,6 +24,34 @@ const s3 = env.BUCKET
   : null;
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const MAX_GENERAL_BYTES = 15 * 1024 * 1024;
+const MAX_HTML_BYTES = 5 * 1024 * 1024;
+const EICAR_SHA256 =
+  "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f";
+export async function scanBufferFailClosed(data: Buffer, scannerCmd?: string) {
+  if (digest(data.toString("latin1")) === EICAR_SHA256) {
+    throw new Problem("Zararlı imza tespit edildi. Dosya kabul edilmedi.", 422);
+  }
+  const key = randomUUID();
+  const file = join(tmpdir(), key);
+  await writeFile(file, data, { flag: "wx", mode: 0o600 });
+  try {
+    const win = process.platform === "win32";
+    const bin =
+      scannerCmd ||
+      env.SCANNER_BIN ||
+      (win ? "C:/Program Files/Windows Defender/MpCmdRun.exe" : "clamdscan");
+    const args = scannerCmd
+      ? [file]
+      : win
+        ? ["-Scan", "-ScanType", "3", "-File", file, "-DisableRemediation"]
+        : ["--stream", file];
+    await promisify(execFile)(bin, args, { timeout: 45000 });
+  } catch {
+    throw new Problem("Tarama başarısız. Dosya kabul edilmedi.", 422);
+  } finally {
+    await unlink(file).catch(() => {});
+  }
+}
 export async function upload(q: Q, u: Record<string, string>, r: NextRequest) {
   const e = id(r.nextUrl.searchParams.get("e"));
   check(
@@ -32,8 +61,17 @@ export async function upload(q: Q, u: Record<string, string>, r: NextRequest) {
   );
   const contentType = (r.headers.get("content-type") || "").split(";")[0].trim();
   const maxBytes =
-    contentType === "application/pdf" ? MAX_PDF_BYTES : MAX_GENERAL_BYTES;
-  const maxLabel = contentType === "application/pdf" ? "10 MB" : "15 MB";
+    contentType === "application/pdf"
+      ? MAX_PDF_BYTES
+      : contentType === "text/html"
+        ? MAX_HTML_BYTES
+        : MAX_GENERAL_BYTES;
+  const maxLabel =
+    contentType === "application/pdf"
+      ? "10 MB"
+      : contentType === "text/html"
+        ? "5 MB"
+        : "15 MB";
   const headerSize = Number(r.headers.get("content-length"));
   check(
     Number.isFinite(headerSize) && headerSize > 0 && headerSize <= maxBytes,
@@ -46,8 +84,7 @@ export async function upload(q: Q, u: Record<string, string>, r: NextRequest) {
     `Dosya en fazla ${maxLabel} olabilir.`,
     413,
   );
-  const key = randomUUID(),
-    file = join(tmpdir(), key);
+  const key = randomUUID();
   const mime =
     data.subarray(0, 15).toString().toLowerCase() === "<!doctype html>"
       ? "text/html"
@@ -72,27 +109,28 @@ export async function upload(q: Q, u: Record<string, string>, r: NextRequest) {
     );
     check(data.subarray(-1024).includes("%%EOF"), "PDF tamamlanmamış.", 415);
   }
-  if (mime === "application/zip")
-    check(
-      data.subarray(-65557).includes(Buffer.from("504b0506", "hex")),
-      "ZIP tamamlanmamış.",
-      415,
-    );
-  await writeFile(file, data, { flag: "wx", mode: 0o600 });
-  try {
-    const win = process.platform === "win32";
-    await promisify(execFile)(
-      win ? "C:/Program Files/Windows Defender/MpCmdRun.exe" : "clamdscan",
-      win
-        ? ["-Scan", "-ScanType", "3", "-File", file, "-DisableRemediation"]
-        : ["--stream", file],
-      { timeout: 45000 },
-    );
-  } catch {
-    throw new Problem("Tarama başarısız. Dosya kabul edilmedi.", 422);
-  } finally {
-    await unlink(file).catch(() => {});
+  if (mime === "application/zip") {
+    const zipCheck = inspectZipSafety(data);
+    check(zipCheck.ok, zipCheck.reason || "ZIP geçersiz.", zipCheck.status || 415);
   }
+  const userQuota = Number(env.MAX_USER_EVENT_QUOTA_BYTES || 50 * 1024 * 1024);
+  const eventQuota = Number(env.MAX_EVENT_QUOTA_BYTES || 500 * 1024 * 1024);
+  const [usage] = await q(
+    "select coalesce(sum(coalesce(size_bytes, octet_length(data), 0)) filter(where uid=$2),0)::bigint user_used, coalesce(sum(coalesce(size_bytes, octet_length(data), 0)),0)::bigint event_used from files where e=$1",
+    e,
+    u.id,
+  );
+  check(
+    Number(usage.user_used) + data.length <= userQuota,
+    "Kullanıcı depolama kotası aşıldı.",
+    413,
+  );
+  check(
+    Number(usage.event_used) + data.length <= eventQuota,
+    "Etkinlik depolama kotası aşıldı.",
+    413,
+  );
+  await scanBufferFailClosed(data);
   if (mime.startsWith("image/")) {
     try {
       data = await sharp(data, {

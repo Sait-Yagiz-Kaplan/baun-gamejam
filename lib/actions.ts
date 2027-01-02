@@ -31,6 +31,7 @@ import {
   sanitizeAudit,
 } from "../packages/domain/index.mjs";
 import QRCode from "qrcode";
+import { fetchGitHubSummary } from "./github";
 export const criteria = (s: string) => {
   const parts = str(s)
     .split(",")
@@ -1932,6 +1933,14 @@ export async function mutate(
       }
       detail.issuedCount = issuedCount;
       return json({ ok: true, issuedCount });
+    }
+    case "githubInspect": {
+      check(org);
+      const targetUrl = url(str(b.url, 500));
+      const summary = await fetchGitHubSummary(targetUrl);
+      detail.targetUrl = targetUrl;
+      detail.status = summary.status;
+      return json({ ok: true, github: summary });
     }
     case "revoke":
       check(org);

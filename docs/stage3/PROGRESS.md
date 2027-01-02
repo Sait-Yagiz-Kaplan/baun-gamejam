@@ -166,3 +166,33 @@ Running 57 tests using 1 worker
   57 passed (43.8s)
 ```
 - **Çözülemeyenler:** Grup 5 kapsamındaki tüm maddeler tamamlandı ve doğrulandı.
+
+## Grup 6 — GitHub Entegrasyonu, Dosya ve API Güvenliği
+
+- **Kapsanan madde ID'leri:** `R026` (`04.b`), `R067` (`11.d`), `R106`–`R112` (`21.a`–`21.g`), `R117` (`22.d`), `R119`–`R124` (`23.a`–`23.f`), `R125`–`R128` (`24.a`–`24.d`); Kabul: `ACC-06`, `ACC-07`, `ACC-19`, `ACC-21`
+- **Yapılan değişiklikler:**
+  - `lib/github.ts` & `lib/actions.ts`: SSRF korumalı `parseGitHubTarget`, 2.5 sn zaman aşımı ve kesintide zarif düşüşlü (`degraded: true`) `fetchGitHubSummary`, `POST /api/githubInspect`.
+  - `packages/domain/index.mjs` & `lib/files.ts`: `inspectZipSafety` (ZIP path traversal 415, dosya sayısı/açılmış boyut/oran ZIP bombası 422), HTML 5 MB sınırı (413), fail-closed `scanBufferFailClosed` (Windows Defender `MpCmdRun` + EICAR SHA-256 kontrolü + tarayıcı hatasında 422), kullanıcı başına 50 MB / etkinlik başına 500 MB depolama kotası (413).
+  - `app/api/[action]/route.ts` & `next.config.mjs`: Chunked istekler dahil 64 KB gövde sınırı (413), `X-Frame-Options: DENY` ve HTTPS ortamında HSTS başlığı.
+  - `tests/group6-compliance.spec.ts` & `tests/unit.spec.ts`.
+- **Kontrol/Lint/Build:** `tsc --noEmit`: exit 0; `eslint app lib`: exit 0; `next build`: exit 0.
+- **Test çıktısı (`node scripts/test.mjs`):**
+```text
+İzole şema test_8b5c7c93fffbce31
+Veritabanı hazır
+Running 61 tests using 1 worker
+  ok  1..24 tests\api.spec.ts (24/24 passed)
+  ok  25..30 tests\browser.spec.ts (6/6 passed; 40 seri istek p50 / p95 (ms) 11.22 12.94)
+  ok  31..32 tests\flows.spec.ts (2/2 passed)
+  ok  33..36 tests\group1-compliance.spec.ts (4/4 passed)
+  ok  37..38 tests\group2-compliance.spec.ts (2/2 passed)
+  ok  39..42 tests\group3-compliance.spec.ts (4/4 passed)
+  ok  43..46 tests\group4-compliance.spec.ts (4/4 passed)
+  ok  47..49 tests\group5-compliance.spec.ts (3/3 passed)
+  ok  50 tests\group6-compliance.spec.ts › G6-01 ACC-21 GitHub API yerel mock başarısı, SSRF reddi ve kesintide sistemin çalışmaya devam etmesi (363ms)
+  ok  51 tests\group6-compliance.spec.ts › G6-02 ACC-19/ACC-06 Zararlı/geçersiz dosya reddi (ZIP traversal, ZIP bombası, MIME spoofing, fail-closed tarama ve depolama kotası) (1.1s)
+  ok  52 tests\group6-compliance.spec.ts › G6-03 ACC-07 Güvenlik başlıkları, 64KB gövde sınırı, SQLi/CSRF ve çoklu rol/kaynak IDOR matrisi (815ms)
+  ok  53..61 tests\unit.spec.ts (9/9 passed)
+  61 passed (48.1s)
+```
+- **Çözülemeyenler / Sınırlar:** Gerçek zararlı yazılım ikilisi diske yazılmadı; gerçek Windows Defender temiz taraması, fail-closed 422, ZIP traversal/bombası, MIME spoofing ve depolama kotası doğrulandı. Canlı HTTPS/TLS dağıtımı çevrimdışı kapsam dışındadır. `21.e` (ER diyagramı), `21.g` (yedek/geri yükleme) ve `23.e` (`pnpm audit --prod`) Grup 8'de tamamlanacaktır.

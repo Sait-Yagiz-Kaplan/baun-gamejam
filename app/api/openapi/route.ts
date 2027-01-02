@@ -73,6 +73,7 @@ const operations: Record<string, string> = {
   hide: "e id",
   issue: "e uid role? awardTitle?",
   issueEligible: "e",
+  githubInspect: "e url",
   revoke: "e id",
 };
 operations.edit = operations.create.replace("e?", "e");

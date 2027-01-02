@@ -98,12 +98,21 @@ export async function POST(r: NextRequest, { params }: Context) {
   const { action } = await params;
   return run(r, async (q, u, hash) => {
     if (action === "upload") return upload(q, u, r);
+    const contentLen = r.headers.get("content-length");
+    if (contentLen !== null) {
+      check(
+        Number(contentLen) <= 64000,
+        "İstek boyutu aşıldı.",
+        413,
+      );
+    }
+    const rawText = await r.text();
     check(
-      Number(r.headers.get("content-length") || Infinity) <= 64000,
+      Buffer.byteLength(rawText, "utf8") <= 64000,
       "İstek boyutu aşıldı.",
       413,
     );
-    const rawBody = await r.json();
+    const rawBody = JSON.parse(rawText);
     check(
       rawBody &&
         typeof rawBody === "object" &&

@@ -35,7 +35,7 @@
 | R023 | 03.i | G2 | Süre içinde başvuru güncelleme ve sonuç takibi | Kısmi | Tamamlandı | G2: POST /api/updateApplication ile süre içinde güncelleme ve transkript değişiminde yeniden doğrulama; G2-01 | F başvuru |
 | R024 | 03.j | G2 | Başvuru alındı e-postası | Kısmi | Tamamlandı | G4: Başvuru/kabul e-postası kuyruğu ve gerçek loopback SMTP teslim/tekrar deneme; G4-01 | F başvuru/bildirim |
 | R025 | 04.a | G2 | Filtreleme ve transkript inceleme | Kısmi | Tamamlandı | G2: Sunucu tarafı aday filtreleme (appCategory/appGrade/appFaculty/appState/appSearch) + transkript erişimi; G2-02 | F seçim, Test/perf |
-| R026 | 04.b | G6 | GitHub API ve portfolyo değerlendirme | Eksik | Eksik | `lib/actions.ts:238–249` yalnız URL saklıyor; paketlerde GitHub istemcisi yok | F seçim |
+| R026 | 04.b | G6 | GitHub API ve portfolyo değerlendirme | Eksik | Tamamlandı | G6: lib/github.ts + POST /api/githubInspect (SSRF engelli, 2.5sn timeout, çevrimdışı/kesintide zarif düşüş); G6-01 | F seçim |
 | R027 | 04.c | G2 | Organizatörlerin bağımsız puanı ve özel notları | Kısmi | Tamamlandı | G2: reviews.note ile organizatör bağımsız puanı ve gizli özel notları (adaylardan izole); G2-02 | F seçim |
 | R028 | 04.d | G2 | Dinamik kriter ve ağırlık | Kısmi | Tamamlandı | G2: Dinamik ölçüt/ağırlık ve ağırlıklı puanlama; API 05 + unit | F seçim, A yapılandırma |
 | R029 | 04.e | G2 | 2. ve 3. sınıf önceliği | Eksik | Tamamlandı | G2: 2. ve 3. sınıf yapılandırılabilir öncelik puanı (priorityBonusGrade) ve sıralama; G2-02 | F seçim |
@@ -75,7 +75,7 @@
 | R063 | 11.a | G5 | Temanın belirtilen zamanda açıklanması ve erken erişim engeli | Kısmi | Tamamlandı | G5: Tema starts öncesi anonim/katılımcı/jüri/eğitmen tüm rollerden gizlenir, starts sonrası açılır; G5-02 (ACC-11) | F Jam, G kaynak |
 | R064 | 11.b | G5 | Yarışma kuralları, geri sayım ve uzatma | Kısmi | Tamamlandı | G5: Yarışma kuralları (rules), geri sayım ve süre uzatma bildirimi; G5-01 + lib/actions.ts | F Jam |
 | R065 | 11.c | G5 | Görev paylaşımı ve Devlog | Kısmi | Tamamlandı | G5: Görev atama (assignee), Kanban durum geçişi, Devlog ve mentor destek talebi; API 14 + lib/actions.ts | F Jam |
-| R066 | 11.d | G6 | GitHub depo bağlantısı ve destek talepleri | Kısmi | Kısmi | `actions.ts` team/mentor/support; UI | F Jam |
+| R066 | 11.d | G6 | GitHub depo bağlantısı ve destek talepleri | Kısmi | Tamamlandı | G6: Takım GitHub repo doğrulaması ve kesintide kesintisiz akış + mentor destek; G6-01 | F Jam |
 | R067 | 11.e | G5 | Organizator geliştirme/teslim durumlarını izlemesi | Kısmi | Tamamlandı | G5: Organizatör teamProgress geliştirme ve teslim izleme paneli; G5-02 | F Jam |
 | R068 | 12.a | G5 | Oyun adı, açıklama, tür, motor, teknoloji ve medya | Kısmi | Tamamlandı | G5: Oyun adı, açıklama, genre (tür), motor, teknolojiler, kapak/coverFile, ekran görüntüleri, video; G5-02 | F Jam/teslim |
 | R069 | 12.b | G5 | Oyun dosyası/indirme bağlantısı, talimatlar ve ekip görevleri | Kısmi | Tamamlandı | G5: ZIP/HTML dosya, downloadUrl, oynanış talimatları (instructions) ve ekip üyeleri/görevleri snapshot; G5-02 | F Jam/teslim |
@@ -116,28 +116,28 @@
 | R104 | 20.a | G3 | Kontenjan/öncelik/başvuru alanı/takım kuralı/katılım eşiği yönetimi | Kısmi | Tamamlandı | G3: Kontenjanlar, kategori kotaları, öncelikler, başvuru alanları, takım kuralları ve devam eşiği yönetim panelinden yapılandırılabilir; G2+G3 | A yapılandırma |
 | R105 | 20.b | G4 | Yaratıcı girdi, ücret, jüri ölçütü ve sertifika koşulu ayarı | Kısmi | Tamamlandı | G4: Yaratıcı girdi türleri, bağımsız ücret tarifeleri, jüri ölçütü ve sertifika koşulu panelden ayarlanabilir; G3+G4 | A yapılandırma |
 | R106 | 20.c | G5 | Tarih ve görsel temalarının kaynak kodda sabit olmaması | Hatalı | Tamamlandı | G5: Tarihler, logo, kapak, arka plan, renkler, yazı tipi ve ana sayfa düzeni yönetim panelinden ayarlanır; G5-01 | A yapılandırma, UI |
-| R107 | 21.a | G6 | Modüler katman ayrımı, tekrar kullanım ve tutarlı API | Kısmi | Kısmi | `app/api/[action]/route.ts`; `lib/*`; `packages/domain` | A mimari |
-| R108 | 21.b | G6 | TypeScript tip güvenliği ve merkezi hata yönetimi | Kısmi | Kısmi | `tsconfig.json`, `lib/core.ts` `run`; `Problem`; check/lint/build PASS | A mimari/kod |
-| R109 | 21.c | G6 | Dev/test/prod ayrımı ve uzun işler | Kısmi | Kısmi | Compose; `scripts/worker.mjs`; isolated runtime | A mimari |
-| R110 | 21.d | G6 | Harici servis kesintisi ve gerekçeli mimari dokümantasyonu | Kısmi | Kısmi | README mimari/S3/SMTP; worker retry | A mimari, G doküman |
-| R111 | 21.e | G6 | İlişkisel normalizasyon, ER, anahtar/index/kısıt | Kısmi | Kısmi | `db/001.sql`, `db/002.sql` | A veri |
-| R112 | 21.f | G6 | Mükerrer DB seviyesinde engel ve kritik transaction | Tamamlandı | Tamamlandı | `applications` PK, unique indexler; `lib/core.ts` begin/commit; migration | A bütünlük |
-| R113 | 21.g | G6 | Eşzamanlılık kontrolü, migration, örnek veri, backup/restore | Kısmi | Kısmi | capacity trigger, unique indexes; targeted invite/vote races; `scripts/db.mjs`; README backup | A concurrency |
+| R107 | 21.a | G6 | Modüler katman ayrımı, tekrar kullanım ve tutarlı API | Kısmi | Tamamlandı | G6: Modüler ayrım (app/api, lib/core, lib/actions, lib/read, lib/files, lib/github, packages/domain, scripts); check+lint+build | A mimari |
+| R108 | 21.b | G6 | TypeScript tip güvenliği ve merkezi hata yönetimi | Kısmi | Tamamlandı | G6: Strict TypeScript, merkezi Problem hata yönetimi ve Zod/düz gövde doğrulaması; check+lint+build PASS | A mimari/kod |
+| R109 | 21.c | G6 | Dev/test/prod ayrımı ve uzun işler | Kısmi | Tamamlandı | G6: İzole test şeması, Compose dev/prod ayrımı, arka plan worker ve mailer ayrımı; G4-01 + scripts/test.mjs | A mimari |
+| R110 | 21.d | G6 | Harici servis kesintisi ve gerekçeli mimari dokümantasyonu | Kısmi | Tamamlandı | G6: Harici servis kesintisinde (SMTP 450 + GitHub 503/bağlantı reddi) sistemin bozulmaması kanıtlandı; G4-01 + G6-01 | A mimari, G doküman |
+| R111 | 21.e | G6 | İlişkisel normalizasyon, ER, anahtar/index/kısıt | Kısmi | Kısmi | G6: 7 sıralı SQL migrasyonu, PK/FK/trigger/index tamam; ER diyagramı G8 kapsamında eklenecek | A veri |
+| R112 | 21.f | G6 | Mükerrer DB seviyesinde engel ve kritik transaction | Tamamlandı | Tamamlandı | G6: DB PK/unique indexler, FOR UPDATE kilitleri ve transaction bütünlüğü; API 04/06/18 + G3-01 + G5-02 | A bütünlük |
+| R113 | 21.g | G6 | Eşzamanlılık kontrolü, migration, örnek veri, backup/restore | Kısmi | Kısmi | G6: Eşzamanlı davet, kabul, sürümleme ve oy yarışları geçti; yedekleme/geri yükleme doğrulaması G8 | A concurrency |
 | R114 | 22.a | G1 | Güvenli kimlik doğrulama/parola özeti | Kısmi | Tamamlandı | G1: Scrypt + timingSafeEqual + parola değiştirme/sıfırlama; unit + G1-03 | G kimlik |
 | R115 | 22.b | G1 | Güvenli oturum, iptal, süre ve cookie | Kısmi | Tamamlandı | G1: HttpOnly/SameSite/Secure cookie, logout, logoutAll, parola değişiminde oturum iptali; API 02 + G1-03 | G kimlik |
 | R116 | 22.c | G1 | Tek kullanımlık süreli reset/aktivasyon | Tamamlandı | Tamamlandı | G1: Tek kullanımlık süreli aktivasyon/reset; API 24 | G kimlik |
-| R117 | 22.d | G1 | Rol, etkinlik ve kaynak sahipliği sunucu tarafında | Kısmi | Kısmi | G1: Çapraz etkinlik organizatör izolasyonu doğrulandı (G1-04); tam IDOR matrisi G6 | G yetki |
+| R117 | 22.d | G1 | Rol, etkinlik ve kaynak sahipliği sunucu tarafında | Kısmi | Tamamlandı | G6: Çoklu rol, etkinlik ve kaynak sahipliği IDOR/BOLA matrisi 13 kritik endpointte 403 ile doğrulandı; G1-04 + G6-03 | G yetki |
 | R118 | 22.e | G1 | Başarısız giriş hız sınırlaması | Kısmi | Tamamlandı | G1: Hesap bazlı 5 başarısız giriş/15dk kilidi (tx dışı kalıcı) + audit; G1-03 | G kimlik/web |
-| R119 | 23.a | G6 | SQL injection | Kısmi | Kısmi | `lib/actions.ts`, `read.ts` parameterized query helper `core.ts` | G API |
-| R120 | 23.b | G6 | XSS/CSRF/IDOR-BOLA | Kısmi | Kısmi | React render; `core.ts` Origin + `x-jam`; API 02/03; targeted 06/07/14/18 | G web |
-| R121 | 23.c | G6 | İstemci/sunucu doğrulaması, API rate limit | Kısmi | Kısmi | `zod` helpers `core.ts`; `actions.ts`; `core.ts:56–120` | G web |
-| R122 | 23.d | G6 | HTTPS ve güvenlik başlıkları | Kısmi | Kısmi | `Caddyfile`; `scripts/player.mjs`; `files.ts`; `core.ts` Secure cookie | G web/live |
-| R123 | 23.e | G6 | Sır/bağımlılık güvenliği ve hata mesajları | Kısmi | Kısmi | `.env.example`, Dockerfile, `core.ts` | G web |
-| R124 | 23.f | G6 | Kritik işlem denetim kaydı | Kısmi | Kısmi | `actions.ts` final audit insert; DB freeze audit | G audit |
-| R125 | 24.a | G6 | Dosya allowlist, içerik tipi/imza ve boyut | Kısmi | Kısmi | `lib/files.ts:20–33`; API 23; targeted 19; supplemental size probe | G dosya |
-| R126 | 24.b | G6 | Güvenli dosya adı, zararlı taraması ve kota | Kısmi | Kısmi | random UUID temp path; Defender/clamd `files.ts`; targeted 19 | G dosya |
-| R127 | 24.c | G6 | Özel/genel dosya ayrımı, transkript sahiplik erişimi | Kısmi | Kısmi | `files.ts` download; `applications.transcript` FK; targeted 06/19 | G dosya/veri |
-| R128 | 24.d | G6 | Oyun dosyası ana uygulamada çalışmamalı; HTML5 izolasyonu | Kısmi | Kısmi | `scripts/player.mjs`; iframe sandbox; coordinator browser test 29 | G dosya |
+| R119 | 23.a | G6 | SQL injection | Kısmi | Tamamlandı | G6: Tüm sorgular parametreli pg sorguları; SQLi yükü zararsız parametre olarak işlendi; G6-03 | G API |
+| R120 | 23.b | G6 | XSS/CSRF/IDOR-BOLA | Kısmi | Tamamlandı | G6: React escape, Origin+x-jam CSRF ve kapsamlı IDOR/BOLA matrisi doğrulandı; API 02 + G6-03 | G web |
+| R121 | 23.c | G6 | İstemci/sunucu doğrulaması, API rate limit | Kısmi | Tamamlandı | G6: İstemci+sunucu Zod doğrulaması, chunked dahil 64KB gövde sınırı (413) ve hız sınırlaması; flows 32 + G6-03 | G web |
+| R122 | 23.d | G6 | HTTPS ve güvenlik başlıkları | Kısmi | Kısmi | G6: X-Frame-Options DENY, CSP, nosniff, Referrer-Policy, Permissions-Policy ve HSTS (HTTPS) doğrulandı (G6-03); canlı TLS kapsam dışı | G web/live |
+| R123 | 23.e | G6 | Sır/bağımlılık güvenliği ve hata mesajları | Kısmi | Kısmi | G6: Ortam değişkenleri, genel hata mesajları ve sıfır sır sızıntısı doğrulandı; bağımlılık taraması G8 | G web |
+| R124 | 23.f | G6 | Kritik işlem denetim kaydı | Kısmi | Tamamlandı | G6: Tüm kritik işlemler + login_failed + süre düzeltmeleri sanitizeAudit ile immutable audit tablosunda; G1-03 + G4-03 | G audit |
+| R125 | 24.a | G6 | Dosya allowlist, içerik tipi/imza ve boyut | Kısmi | Tamamlandı | G6: Allowlist, magic bytes, PDF 10MB (413), HTML 5MB (413), ZIP traversal (415) ve ZIP bombası (422); G2-01 + G6-02 | G dosya |
+| R126 | 24.b | G6 | Güvenli dosya adı, zararlı taraması ve kota | Kısmi | Tamamlandı | G6: UUID temp dosya, Windows Defender MpCmdRun gerçek tarama, fail-closed 422 kanıtı, EICAR SHA-256 kontrolü ve 50MB kullanıcı/500MB etkinlik depolama kotası (413); G6-02 (ACC-19) | G dosya |
+| R127 | 24.c | G6 | Özel/genel dosya ayrımı, transkript sahiplik erişimi | Kısmi | Tamamlandı | G6: Özel/genel dosya ayrımı ve transkript sahiplik 200/403 erişimi; API 23 + G6-02 (ACC-06) | G dosya/veri |
+| R128 | 24.d | G6 | Oyun dosyası ana uygulamada çalışmamalı; HTML5 izolasyonu | Kısmi | Tamamlandı | G6: Oyunlar ayrı origin (3079), CSP sandbox, iframe origin null ve cookie izolasyonu; browser 29 (ACC-23) | G dosya |
 | R129 | 24.e | G1 | Öğrenci no/iletişim/transkript/ücret verisinin korunması | Kısmi | Tamamlandı | G1: Transkript/kişisel veri koruması + admin retention/anonymize işlemleri; G1-04 | G kişisel veri |
 | R130 | 24.f | G1 | Medya görünürlük izinleri ve loglarda sır bulunmaması | Kısmi | Tamamlandı | G1: sanitizeAudit tüm parola/token/secret/qr anahtarlarını temizler; unit + G1-03 | G kişisel veri |
 | R131 | 24.g | G1 | Veri saklama/silme ve testlerde sentetik veri | Kısmi | Tamamlandı | G1: Yalnız sentetik demo verileri + admin retention/anonymize politikası; G1-04 | G kişisel veri |
@@ -168,8 +168,8 @@
 | ACC-03 | Previously rejected applicant recognized | G2 | Kısmi | Tamamlandı | G2: Önceki yıl ret tespiti (rejected=1) ve otomatik öncelik sıralaması doğrulandı; G2-02 |
 | ACC-04 | Admission persists on email failure and email can be retried | G4 | Kısmi | Tamamlandı | G4: Gerçek loopback SMTP 450 arızasında kabul (Davet) korundu, tries=1/last_error kaydedildi; retryMail sonrası teslim edildi; G4-01 |
 | ACC-05 | Temporary credential cannot be reused | G4 | Kısmi | Tamamlandı | G4: Kabul tek kullanımlık kimlik bağlantısı (redeemAdmission) ilk kullanımda 200, tekrarda 400; G4-02 |
-| ACC-06 | Unauthorized access to another applicant's transcript denied | G6 | Tamamlandı | Tamamlandı | Targeted raw PASS: owner HTTP 200, another synthetic applicant HTTP 403, transcript foreign key/binding observed. |
-| ACC-07 | Unauthorized event access denied | G6 | Tamamlandı | Tamamlandı | Targeted raw PASS: foreign-event team mutation HTTP 403 and no foreign membership created. Other resource/role pairs remain outside this single scenario. |
+| ACC-06 | Unauthorized access to another applicant's transcript denied | G6 | Tamamlandı | Tamamlandı | G6: Başkasının transkriptine erişim HTTP 403, sahip ve organizatör HTTP 200; API 23 + G6-02 |
+| ACC-07 | Unauthorized event access denied | G6 | Tamamlandı | Tamamlandı | G6: Yetkisiz etkinlik/rol erişimi 13 kritik işlemde ve çapraz etkinlikte HTTP 403; API 12 + G1-04 + G6-03 |
 | ACC-08 | Expired QR rejected | G4 | Tamamlandı | Tamamlandı | G4: Süresi dolmuş QR 403 ve 0 yoklama satırı; API 09 |
 | ACC-09 | Duplicate attendance rejected | G4 | Tamamlandı | Tamamlandı | G4: Mükerrer yoklama 409 ve tek kayıt; API 09 |
 | ACC-10 | Designer shortage cannot yield invalid teams | G3 | Hatalı | Tamamlandı | G3: 3 programcı+1 tasarımcı boyut 2 durumunda preview ve allocate HTTP 409 reddi, 0 geçersiz takım; G3-02 |
@@ -181,9 +181,9 @@
 | ACC-16 | Approved fee record remains immutable | G4 | Tamamlandı | Tamamlandı | G4: Onaylı hakediş rate/minutes değişikliği PostgreSQL 23514 ile reddedildi; ödeme geçişi korundu; G4-03 |
 | ACC-17 | Duration correction is audited | G4 | Hatalı | Tamamlandı | G4: Süre düzeltmesi audit.details içinde minutes, rate, note, reason, isCorrection olarak kaydedildi; G4-03 |
 | ACC-18 | Another person's fee is not readable | G4 | Tamamlandı | Tamamlandı | G4: Başka eğitmen/yardımcının rate, payment ve feeSummary verisi okunamadı; G4-03 |
-| ACC-19 | Malicious or unauthorized file rejected | G6 | Kısmi | Kısmi | Targeted raw NOT_RUN: safe invalid content HTTP 415, valid safe PNG HTTP 200, foreign file HTTP 403; no malware sample/scanner behavior exercised. |
+| ACC-19 | Malicious or unauthorized file rejected | G6 | Kısmi | Tamamlandı | G6: MIME spoofing 415, ZIP traversal 415, ZIP bombası 422, fail-closed tarama 422, kota 413 ve gerçek Defender temiz tarama doğrulandı (gerçek zararlı dosya üretilmedi); G6-02 |
 | ACC-20 | New event theme does not alter an archived event | G5 | Tamamlandı | Tamamlandı | G5: Yeni/kopya etkinliğin tema, renk, font ve kapağı değişirken arşiv teması ve theme_snapshots değişmedi; G5-01 |
-| ACC-21 | Application remains usable during GitHub outage | G6 | Kısmi | Kısmi | Targeted raw PASS only stored a reserved .invalid URL; no GitHub API or simulated outage. Source has no API integration, so real outage behavior remains untested; baseline submission stores the URL. |
+| ACC-21 | Application remains usable during GitHub outage | G6 | Kısmi | Tamamlandı | G6: Loopback mock GitHub API 503 kesintisi ve kapalı portta zarif düşüş (degraded=true), sistem kesintisiz 200; G6-01 |
 | ACC-22 | Revoked certificate is invalid | G4 | Tamamlandı | Tamamlandı | G4: İptal edilen belge verify valid=false/revoked=true, PDF HTTP 403; G4-04 |
 | ACC-23 | HTML5 game is isolated | G5 | Tamamlandı | Tamamlandı | G5: Gerçek Chromium browser test 29 iframe origin null ve cookie izolasyonunu doğruladı; browser 29 |
 | ACC-24 | Concurrent votes remain consistent | G5 | Tamamlandı | Tamamlandı | G5: Kendi takımına oy 403; eşzamanlı halk oyları [200,409] ve DB tek kayıt; API 18 + G5-03 |

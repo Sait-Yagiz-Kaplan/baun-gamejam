@@ -294,3 +294,81 @@ export function sanitizeAudit(value = /** @type {unknown} */ ({})) {
   }
   return value;
 }
+/**
+ * @param {Buffer<ArrayBufferLike>} buf
+ */
+export function inspectZipSafety(
+  buf,
+  maxEntries = 500,
+  maxUncompressed = 100 * 1024 * 1024,
+  maxRatio = 100,
+) {
+  // Locate End of Central Directory (EOCD: 0x06054b50)
+  const minPos = Math.max(0, buf.length - 65557);
+  let eocdOffset = -1;
+  for (let i = buf.length - 22; i >= minPos; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) return { ok: false, reason: "ZIP tamamlanmamış.", status: 415 };
+  const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+  const cdSize = buf.readUInt32LE(eocdOffset + 12);
+  const cdOffset = buf.readUInt32LE(eocdOffset + 16);
+  if (totalEntries > maxEntries)
+    return { ok: false, reason: "ZIP içinde çok fazla dosya var.", status: 422 };
+  if (cdOffset + cdSize > buf.length)
+    return { ok: false, reason: "ZIP dizini geçersiz.", status: 415 };
+
+  let pos = cdOffset;
+  let totalUncompressed = 0;
+  let totalCompressed = 0;
+  for (let idx = 0; idx < totalEntries; idx++) {
+    if (pos + 46 > buf.length || buf.readUInt32LE(pos) !== 0x02014b50)
+      return { ok: false, reason: "ZIP başlığı bozuk.", status: 415 };
+    const compressed = buf.readUInt32LE(pos + 20);
+    const uncompressed = buf.readUInt32LE(pos + 24);
+    const nameLen = buf.readUInt16LE(pos + 28);
+    const extraLen = buf.readUInt16LE(pos + 30);
+    const commentLen = buf.readUInt16LE(pos + 32);
+    if (pos + 46 + nameLen > buf.length)
+      return { ok: false, reason: "ZIP dosya adı bozuk.", status: 415 };
+    const name = buf.subarray(pos + 46, pos + 46 + nameLen).toString("utf8");
+    if (
+      name.includes("..") ||
+      name.startsWith("/") ||
+      name.startsWith("\\") ||
+      /^[a-zA-Z]:/.test(name) ||
+      name.includes("\0")
+    ) {
+      return {
+        ok: false,
+        reason: "ZIP içinde güvensiz dosya yolu (path traversal) engellendi.",
+        status: 415,
+      };
+    }
+    totalUncompressed += uncompressed;
+    totalCompressed += compressed;
+    if (totalUncompressed > maxUncompressed) {
+      return {
+        ok: false,
+        reason: "ZIP açılmış boyutu güvenlik sınırını aşıyor.",
+        status: 422,
+      };
+    }
+    pos += 46 + nameLen + extraLen + commentLen;
+  }
+  if (
+    totalCompressed > 0 &&
+    totalUncompressed / totalCompressed > maxRatio &&
+    totalUncompressed > 1024 * 1024
+  ) {
+    return {
+      ok: false,
+      reason: "ZIP sıkıştırma oranı güvenlik sınırını aşıyor.",
+      status: 422,
+    };
+  }
+  return { ok: true, entries: totalEntries, totalUncompressed };
+}

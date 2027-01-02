@@ -13,6 +13,7 @@ import {
   computePriorityScore,
   maskName,
   sanitizeAudit,
+  inspectZipSafety,
 } from "../packages/domain/index.mjs";
 test("Ağırlıklı puan", () => expect(weighted([30, 70], [90, 40])).toBe(55));
 test("Eksik veya aralık dışı puan", () => {
@@ -118,4 +119,32 @@ test("Kategori dengeli takım dağılımı ve yaratıcı girdi şeması", () => 
     "color",
     "sentence",
   ]);
+});
+test("ZIP güvenlik kontrolü (path traversal ve ZIP bombası engeli)", () => {
+  function makeSingleEntryZip(fileName: string, compressedSize: number, uncompressedSize: number) {
+    const nameBuf = Buffer.from(fileName, "utf8");
+    const local = Buffer.alloc(30 + nameBuf.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(nameBuf.length, 26);
+    nameBuf.copy(local, 30);
+
+    const cd = Buffer.alloc(46 + nameBuf.length);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt32LE(compressedSize, 20);
+    cd.writeUInt32LE(uncompressedSize, 24);
+    cd.writeUInt16LE(nameBuf.length, 28);
+    nameBuf.copy(cd, 46);
+
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(1, 8);
+    eocd.writeUInt16LE(1, 10);
+    eocd.writeUInt32LE(cd.length, 12);
+    eocd.writeUInt32LE(local.length, 16);
+    return Buffer.concat([local, cd, eocd]);
+  }
+  expect(inspectZipSafety(makeSingleEntryZip("game/index.html", 100, 300)).ok).toBe(true);
+  expect(inspectZipSafety(makeSingleEntryZip("../evil.sh", 10, 10)).ok).toBe(false);
+  expect(inspectZipSafety(makeSingleEntryZip("/etc/passwd", 10, 10)).ok).toBe(false);
+  expect(inspectZipSafety(makeSingleEntryZip("bomb.bin", 100, 200 * 1024 * 1024)).ok).toBe(false);
 });
