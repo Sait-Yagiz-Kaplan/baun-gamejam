@@ -20,7 +20,7 @@
 | R008 | 02.b | G5 | Önceki ayarları kopyalama | Tamamlandı | Tamamlandı | `lib/actions.ts:132–140`; `tests/flows.spec.ts`; targeted kabul 20 | F etkinlik |
 | R009 | 02.c | G5 | Etkinlik başlık, yıl, açıklama, yer, iletişim ve kuralları | Kısmi | Kısmi | `lib/actions.ts:145–163`; `app/page.tsx` `evFields` | F etkinlik |
 | R010 | 02.d | G5 | Başvuru, eğitim, yarışma ve sonuç aşaması/tarihleri | Kısmi | Kısmi | `db/001.sql:4`; `app/page.tsx` `phases`; `lib/actions.ts:572–584` | F etkinlik |
-| R011 | 02.e | G3 | Programcı/tasarımcı kontenjanı, takvim ve görünürlük ayarları | Eksik | Eksik | `events.seats`; yapılandırma `lib/actions.ts:145–163`; UI `app/page.tsx` `evFields` | F etkinlik |
+| R011 | 02.e | G3 | Programcı/tasarımcı kontenjanı, takvim ve görünürlük ayarları | Eksik | Tamamlandı | G3: Programcı/tasarımcı kontenjanları (DB capacity trigger), takım ayarları ve görünürlük ayarları; G3-01 | F etkinlik |
 | R012 | 02.f | G5 | Etkinliğe özgü logo, kapak, arka plan, renk, font ve ana sayfa düzeni | Eksik | Eksik | `app/page.tsx` `art()` sabit `/scene*.png`; `config.color`; `app/globals.css` | F etkinlik/tema, UI |
 | R013 | 02.g | G5 | Sponsor, eğitmen/organizatör gösterimi, SSS, geri sayım ve yayın önizlemesi | Kısmi | Kısmi | `app/page.tsx` `summary`, `timer`, `evFields`; `lib/actions.ts:209–229` | F etkinlik |
 | R014 | 02.h | G5 | Eski etkinlik tema/ayarlarının yeni etkinlikten etkilenmemesi | Tamamlandı | Tamamlandı | `events.config`; `lib/actions.ts:132–206`; targeted acceptance 20 PASS, eski tema ve kopya tema DB’de ayrı doğrulandı | F etkinlik, Test iş kuralı |
@@ -64,14 +64,14 @@
 | R052 | 08.b | G4 | Süreli QR, geç katılım ve mükerrer engeli | Kısmi | Kısmi | `actions.ts:353–408`; `db/001.sql:19`; targeted 08/09; API 09 | F yoklama |
 | R053 | 08.c | G4 | Mazeretli/mazeretsiz devamsızlık ve devam eşiği | Kısmi | Kısmi | `attendance.state`; `config.threshold`; `actions.ts:745–767` | F yoklama |
 | R054 | 08.d | G4 | Öğrencinin kendi devamı ve değişiklik geçmişi | Kısmi | Kısmi | `read.ts` attendance owner filter; UI Panel; audit | F yoklama |
-| R055 | 09.a | G3 | İki kavram, iki renk, bir cümle ve alan türü ayarı | Hatalı | Hatalı | `config.creative`; `actions.ts:564–571`; `app/page.tsx` dynamic | F yaratıcı, UI |
-| R056 | 09.b | G3 | Son tarihe kadar güncelleme ve eksik girdi takibi | Eksik | Eksik | `actions.ts:564–571` her defasında yeni `entries` ekliyor | F yaratıcı |
-| R057 | 09.c | G3 | Takım öncesi gizlilik, takım sonrası yalnız kendi takımı | Hatalı | Hatalı | `read.ts` entries filtresi `creative` için yalnız `uid=$6`; `actions.ts:564–571` takım ilişkisiz entry | F yaratıcı, G kaynak |
-| R058 | 10.a | G3 | Takım adedi, büyüklük ve programcı/tasarımcı dağılımı yapılandırması | Hatalı | Hatalı | `actions.ts:465–520`; `packages/domain/index.mjs:18–25`; targeted 10 | F takım |
-| R059 | 10.b | G3 | Dengeli rastgele atama ve önizleme | Kısmi | Kısmi | `distribute()` `packages/domain/index.mjs`; `tests/unit.spec.ts` | F takım |
-| R060 | 10.c | G3 | Yeniden oluşturma, gerekçeli manuel değişiklik ve geçmiş | Eksik | Eksik | `actions.ts:465–520`; `move` | F takım |
-| R061 | 10.d | G3 | Katılımcı ayrılınca yeniden düzenleme | Eksik | Eksik | `applications` state/team; hesap disable `core.ts`; takım işlemleri | F takım |
-| R062 | 10.e | G3 | Takım adı, logo, profil, üye listesi, özel alan | Kısmi | Kısmi | `teams` `db/001.sql`; `actions.ts` team; UI Takım | F takım |
+| R055 | 09.a | G3 | İki kavram, iki renk, bir cümle ve alan türü ayarı | Hatalı | Tamamlandı | G3: 2 kavram + 2 renk (hex renk seçici) + 1 cümle ve yapılandırılabilir alan türleri; unit + G3-04 | F yaratıcı, UI |
+| R056 | 09.b | G3 | Son tarihe kadar güncelleme ve eksik girdi takibi | Eksik | Tamamlandı | G3: Son tarihe kadar upsert güncelleme, creativeDeadline 409 ve eksik girdi takibi (missingCreative); G3-04 | F yaratıcı |
+| R057 | 09.c | G3 | Takım öncesi gizlilik, takım sonrası yalnız kendi takımı | Hatalı | Tamamlandı | G3: Takım öncesi yalnız sahibi, takım sonrası yalnız kendi takımı (başka takım izole); API 13 + G3-04 | F yaratıcı, G kaynak |
+| R058 | 10.a | G3 | Takım adedi, büyüklük ve programcı/tasarımcı dağılımı yapılandırması | Hatalı | Tamamlandı | G3: Yapılandırılabilir takım boyutu/adedi ve programcı/tasarımcı dağılımı; yetersiz tasarımcıda 409 ret; G3-02 (ACC-10) | F takım |
+| R059 | 10.b | G3 | Dengeli rastgele atama ve önizleme | Kısmi | Tamamlandı | G3: distributeBalanced ile kategori dengeli rastgele atama ve önizleme (2P+1D); unit + G3-02 | F takım |
+| R060 | 10.c | G3 | Yeniden oluşturma, gerekçeli manuel değişiklik ve geçmiş | Eksik | Tamamlandı | G3: reallocate yeniden oluşturma, gerekçeli manuel move ve team_history kayıtları; G3-02 | F takım |
+| R061 | 10.d | G3 | Katılımcı ayrılınca yeniden düzenleme | Eksik | Tamamlandı | G3: POST /api/withdraw ve disable/access ile ayrılma, takım yetkisi iptali ve yeniden düzenleme; G3-03 (ACC-12) | F takım |
+| R062 | 10.e | G3 | Takım adı, logo, profil, üye listesi, özel alan | Kısmi | Tamamlandı | G3: Takım adı, logo (PNG/JPEG), profil, üye listesi, repo ve özel çalışma alanı; G3-03 | F takım |
 | R063 | 11.a | G5 | Temanın belirtilen zamanda açıklanması ve erken erişim engeli | Kısmi | Kısmi | `lib/read.ts` tema gizleme; `events.starts`; API test 01; targeted 11 | F Jam, G kaynak |
 | R064 | 11.b | G5 | Yarışma kuralları, geri sayım ve uzatma | Kısmi | Kısmi | `app/page.tsx` geri sayım; `events.ends`; edit API | F Jam |
 | R065 | 11.c | G5 | Görev paylaşımı ve Devlog | Kısmi | Kısmi | `actions.ts` task/log/progress; `db/001.sql:27` | F Jam |
@@ -113,7 +113,7 @@
 | R101 | 19.b | G5 | Tekrar başvuru, devam ve eğitim saati | Kısmi | Kısmi | `read.ts` rejected/minutes; UI aday ve panel | F rapor |
 | R102 | 19.c | G5 | Hakediş, takım teslimi, jüri ilerlemesi, sonuç ve bütçe | Kısmi | Kısmi | `read.ts` `metrics`; UI Organizasyon | F rapor |
 | R103 | 19.d | G5 | Grafik, tablo, filtre ve CSV/Excel/PDF | Kısmi | Kısmi | `app/page.tsx` CSV/Excel/bar; `/api/report` | F rapor |
-| R104 | 20.a | G3 | Kontenjan/öncelik/başvuru alanı/takım kuralı/katılım eşiği yönetimi | Kısmi | Kısmi | `config`, `evFields`, `actions.ts:145–163` | A yapılandırma |
+| R104 | 20.a | G3 | Kontenjan/öncelik/başvuru alanı/takım kuralı/katılım eşiği yönetimi | Kısmi | Tamamlandı | G3: Kontenjanlar, kategori kotaları, öncelikler, başvuru alanları, takım kuralları ve devam eşiği yönetim panelinden yapılandırılabilir; G2+G3 | A yapılandırma |
 | R105 | 20.b | G4 | Yaratıcı girdi, ücret, jüri ölçütü ve sertifika koşulu ayarı | Kısmi | Kısmi | config `creative`, `rubric`, `certificate`, `threshold`; `rates` | A yapılandırma |
 | R106 | 20.c | G5 | Tarih ve görsel temalarının kaynak kodda sabit olmaması | Hatalı | Hatalı | tarihler/renk config; `app/page.tsx` `art()` ve CSS sabit font/assets | A yapılandırma, UI |
 | R107 | 21.a | G6 | Modüler katman ayrımı, tekrar kullanım ve tutarlı API | Kısmi | Kısmi | `app/api/[action]/route.ts`; `lib/*`; `packages/domain` | A mimari |
@@ -164,7 +164,7 @@
 | Kabul ID | Beklenen Davranış | Hedef Grup | Aşama 2 Durum | Aşama 3 Durum | Kanıt / Test |
 |---|---|---|---|---|---|
 | ACC-01 | Duplicate application rejected | G2 | Tamamlandı | Tamamlandı | G2: Eşzamanlı mükerrer başvuru 200/409 + DB PK (e,uid); API 04 |
-| ACC-02 | Concurrent admissions cannot exceed the final seat | G3 | Kısmi | Kısmi | Targeted raw PASS, but races two invitation decisions, not two invited participants accepting the final remaining place. Exact criterion remains partial. |
+| ACC-02 | Concurrent admissions cannot exceed the final seat | G3 | Kısmi | Tamamlandı | G3: Hem iki eşzamanlı davet (API 06) hem iki eşzamanlı katılım onayı accept yarışı [200,409] + 1 onaylı satır doğrulandı; G3-01 |
 | ACC-03 | Previously rejected applicant recognized | G2 | Kısmi | Tamamlandı | G2: Önceki yıl ret tespiti (rejected=1) ve otomatik öncelik sıralaması doğrulandı; G2-02 |
 | ACC-04 | Admission persists on email failure and email can be retried | G4 | Kısmi | Kısmi | Targeted raw NOT_RUN: decision persisted and one notification queued; worker/SMTP failure and retry not simulated. |
 | ACC-05 | Temporary credential cannot be reused | G4 | Kısmi | Kısmi | Targeted raw PASS: synthetic account activated once (HTTP 200), token reuse rejected (HTTP 400). This is activation, not acceptance-issued credentials. |
@@ -172,9 +172,9 @@
 | ACC-07 | Unauthorized event access denied | G6 | Tamamlandı | Tamamlandı | Targeted raw PASS: foreign-event team mutation HTTP 403 and no foreign membership created. Other resource/role pairs remain outside this single scenario. |
 | ACC-08 | Expired QR rejected | G4 | Tamamlandı | Tamamlandı | Targeted raw PASS: expired QR scan HTTP 403 and attendance row count 0. |
 | ACC-09 | Duplicate attendance rejected | G4 | Tamamlandı | Tamamlandı | Targeted raw PASS: first scan HTTP 200, duplicate HTTP 409, one attendance row. |
-| ACC-10 | Designer shortage cannot yield invalid teams | G3 | Hatalı | Hatalı | Targeted raw FAIL: HTTP 200 produced one size-2 team with zero designers (3 synthetic programmers, 1 designer). |
+| ACC-10 | Designer shortage cannot yield invalid teams | G3 | Hatalı | Tamamlandı | G3: 3 programcı+1 tasarımcı boyut 2 durumunda preview ve allocate HTTP 409 reddi, 0 geçersiz takım; G3-02 |
 | ACC-11 | Jam theme cannot be read early | G5 | Kısmi | Kısmi | Targeted raw PASS: anonymous state omitted the future theme and organizer state retained it. Other roles/endpoints not tested. |
-| ACC-12 | Departed member's team permissions are updated | G3 | Eksik | Eksik | Targeted raw FAIL: guessed withdraw action returned HTTP 404 and membership stayed unchanged. Source inspection finds no leave/withdraw path. |
+| ACC-12 | Departed member's team permissions are updated | G3 | Eksik | Tamamlandı | G3: POST /api/withdraw sonrası state=Ayrıldı, team=null ve tüm takım işlemleri HTTP 403; G3-03 |
 | ACC-13 | Submission after deadline rejected | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: after deadline submission returned HTTP 409 and inserted no game row. |
 | ACC-14 | Judge cannot change another judge's score | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: forged uid did not alter judge A's score; judge B wrote a separate row. |
 | ACC-15 | Invalid jury weights rejected | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: configured zero rubric weight returned HTTP 400 and inserted no jury row. |

@@ -33,6 +33,148 @@ export function distribute(skills = [""], size = 4, random = Math.random) {
   const n = Math.ceil(order.length / size);
   return order.map(({ i }, j) => ({ i, team: (j % n) + 1 }));
 }
+export function normalizeCategory(raw = "") {
+  const v = String(raw || "").trim().toLocaleLowerCase("tr");
+  if (v.startsWith("program")) return "Programcı";
+  if (v.startsWith("tasar") || v === "sanat" || v === "art" || v === "design")
+    return "Tasarımcı";
+  return raw ? String(raw).trim() : "Programcı";
+}
+export function parseCreativeDefs(raw = "") {
+  return String(raw || "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((item, index) => {
+      const [labelPart, typePart] = item.split("|").map((s) => s.trim());
+      const inferred =
+        typePart ||
+        (/renk|color/i.test(labelPart)
+          ? "color"
+          : /cümle|sentence/i.test(labelPart)
+            ? "sentence"
+            : "concept");
+      return { key: "q" + index, label: labelPart, type: inferred };
+    });
+}
+export function distributeBalanced(
+  participants = /** @type {Array<{uid:string,category?:string,skill?:string}>} */ ([]),
+  options = /** @type {{size?:number,teamCount?:number,minProgrammers?:number,minDesigners?:number}} */ ({}),
+  random = Math.random,
+) {
+  const size = Math.max(1, Number(options.size || 4));
+  const total = participants.length;
+  if (!total) return { ok: false, error: "Dağıtılacak katılımcı yok.", assignments: [] };
+  const teamCount = options.teamCount
+    ? Math.max(1, Number(options.teamCount))
+    : Math.ceil(total / size);
+  if (teamCount * size < total) {
+    return {
+      ok: false,
+      error: "Takım sayısı ve büyüklüğü tüm katılımcıları kapsamıyor.",
+      assignments: [],
+    };
+  }
+  const normalized = participants.map((p) => ({
+    ...p,
+    cat: normalizeCategory(p.category || p.skill || ""),
+  }));
+  const programmers = normalized
+    .filter((p) => p.cat === "Programcı")
+    .sort(() => random() - 0.5);
+  const designers = normalized
+    .filter((p) => p.cat === "Tasarımcı")
+    .sort(() => random() - 0.5);
+  const others = normalized
+    .filter((p) => p.cat !== "Programcı" && p.cat !== "Tasarımcı")
+    .sort(() => random() - 0.5);
+
+  const hasExplicitMin =
+    options.minProgrammers !== undefined || options.minDesigners !== undefined;
+  const reqProg =
+    options.minProgrammers !== undefined
+      ? Number(options.minProgrammers)
+      : teamCount >= 2 && (programmers.length > 0 || designers.length > 0)
+        ? 1
+        : 0;
+  const reqDes =
+    options.minDesigners !== undefined
+      ? Number(options.minDesigners)
+      : teamCount >= 2 && (programmers.length > 0 || designers.length > 0)
+        ? 1
+        : 0;
+
+  if (reqProg + reqDes > size) {
+    return {
+      ok: false,
+      error: "Minimum programcı ve tasarımcı toplamı takım büyüklüğünü aşıyor.",
+      assignments: [],
+    };
+  }
+  if (programmers.length < teamCount * reqProg) {
+    return {
+      ok: false,
+      error: `Yetersiz programcı sayısı (${programmers.length} mevcut, ${teamCount * reqProg} gerekli).`,
+      assignments: [],
+    };
+  }
+  if (designers.length < teamCount * reqDes) {
+    return {
+      ok: false,
+      error: `Yetersiz tasarımcı sayısı (${designers.length} mevcut, ${teamCount * reqDes} gerekli).`,
+      assignments: [],
+    };
+  }
+  void hasExplicitMin;
+
+  const teams = Array.from({ length: teamCount }, (_, i) => ({
+    team: i + 1,
+    members: /** @type {typeof normalized} */ ([]),
+  }));
+
+  // First satisfy required designers and programmers on every team
+  for (let t = 0; t < teamCount; t++) {
+    for (let k = 0; k < reqDes; k++) {
+      const d = designers.pop();
+      if (d) teams[t].members.push(d);
+    }
+    for (let k = 0; k < reqProg; k++) {
+      const p = programmers.pop();
+      if (p) teams[t].members.push(p);
+    }
+  }
+
+  // Round-robin distribute remaining participants while respecting size cap
+  const leftover = [...designers, ...programmers, ...others];
+  let idx = 0;
+  for (const person of leftover) {
+    let placed = false;
+    for (let attempt = 0; attempt < teamCount; attempt++) {
+      const candidate = teams[(idx + attempt) % teamCount];
+      if (candidate.members.length < size) {
+        candidate.members.push(person);
+        idx = (idx + attempt + 1) % teamCount;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      return {
+        ok: false,
+        error: "Takım büyüklüğü sınırı nedeniyle dağıtım tamamlanamadı.",
+        assignments: [],
+      };
+    }
+  }
+
+  const assignments = [];
+  for (const t of teams) {
+    for (const m of t.members) {
+      assignments.push({ uid: m.uid, category: m.cat, team: t.team });
+    }
+  }
+  return { ok: true, teamCount, reqProg, reqDes, assignments };
+}
 export function isBaunEmail(
   email = "",
   allowSynthetic = false,

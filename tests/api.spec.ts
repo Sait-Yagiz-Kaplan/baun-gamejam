@@ -33,6 +33,7 @@ test.beforeAll(async () => {
     "juri",
     "aday",
     "ada",
+    "cem",
     "egitmen",
     "ogrenci",
     "anon",
@@ -179,9 +180,19 @@ test("12 Etkinlik sınırını aşan takım bağlantısı", async () => {
 });
 test("13 Yaratıcı girdilerin gizliliği", async () => {
   expect(
-    await post("efe", "creative", { e: j, q0: "Ev", q1: "Mor", q2: "Kanat" }),
+    await post("efe", "creative", {
+      e: j,
+      q0: "Ev",
+      q1: "Rüzgar",
+      q2: "#68e3ff",
+      q3: "#bdff52",
+      q4: "Kanat sesleri ufku aydınlatır.",
+    }),
   ).toBe(200);
-  expect(JSON.stringify((await state("ada", j)).entries)).not.toContain(
+  // Same team member (ada) sees creative input after team formation
+  expect(JSON.stringify((await state("ada", j)).entries)).toContain("Kanat");
+  // Different team member (cem) MUST NOT see efe's creative input
+  expect(JSON.stringify((await state("cem", j)).entries)).not.toContain(
     "Kanat",
   );
 });

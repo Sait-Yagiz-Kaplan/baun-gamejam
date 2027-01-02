@@ -122,7 +122,7 @@ export async function upload(q: Q, u: Record<string, string>, r: NextRequest) {
 }
 export async function download(q: Q, u: Record<string, string>, key: string) {
   const [f] = await q(
-    `select f.* from files f where id=$1 and (uid=$2 or $3 or exists(select from roles where e=f.e and uid=$2 and role='Organizatör') or exists(select from games g join events v on v.id=g.e where asset=f.id and ((public and v.status<>'Taslak') or (final and exists(select from roles where e=g.e and uid=$2 and role='Jüri')) or exists(select from applications where e=g.e and uid=$2 and team=g.team))) or exists(select from entries x where x.e=f.e and x.kind='post' and not hidden and x.body->>'file'=f.id::text and x.uid=f.uid and exists(select from events where id=f.e and status<>'Taslak') and (x.body->>'visibility'='Herkes' or exists(select from applications where e=x.e and uid=$2 and state='Katılıyor'))))`,
+    `select f.* from files f where id=$1 and (uid=$2 or $3 or exists(select from roles where e=f.e and uid=$2 and role='Organizatör') or exists(select from teams t join events v on v.id=t.e where t.logo=f.id and v.status<>'Taslak') or exists(select from games g join events v on v.id=g.e where asset=f.id and ((public and v.status<>'Taslak') or (final and exists(select from roles where e=g.e and uid=$2 and role='Jüri')) or exists(select from applications where e=g.e and uid=$2 and team=g.team))) or exists(select from entries x where x.e=f.e and x.kind='post' and not hidden and x.body->>'file'=f.id::text and x.uid=f.uid and exists(select from events where id=f.e and status<>'Taslak') and (x.body->>'visibility'='Herkes' or exists(select from applications where e=x.e and uid=$2 and state='Katılıyor'))))`,
     key,
     u.id || null,
     !!u.admin,

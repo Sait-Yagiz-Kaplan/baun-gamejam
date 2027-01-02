@@ -222,6 +222,10 @@ export async function account(
           )
         ).length,
       );
+      await q(
+        "update applications set state='Ayrıldı',team=null,reason='Hesap pasifleştirildi' where uid=$1 and state in ('Katılıyor','Davet') and exists(select 1 from events where id=applications.e and status<>'Arşiv')",
+        uid,
+      );
       await q("delete from tickets where uid=$1", uid);
       await writeAudit(uid, "disable", { target: uid, self: true });
     } else {

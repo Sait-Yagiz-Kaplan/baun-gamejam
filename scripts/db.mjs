@@ -86,7 +86,11 @@ try {
             questions: "Neden katılmak istiyorsun?",
             criteria: "Deneyim:40,Portfolyo:60",
             rubric: "Oynanış:50,Sanat:30,Ses:20",
-            creative: "Kavram,Renk,Cümle",
+            creative:
+              "Kavram 1|concept,Kavram 2|concept,Renk 1|color,Renk 2|color,Cümle|sentence",
+            programmerSeats: [54, 32, 40][i],
+            designerSeats: [26, 16, 20][i],
+            teamSize: 3,
             threshold: 70,
             certificate: "Katılım Belgesi",
           },

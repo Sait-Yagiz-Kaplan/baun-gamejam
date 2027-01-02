@@ -85,6 +85,7 @@ type State = {
   attendance: Row[];
   roles: Row[];
   entries: Row[];
+  missingCreative?: Array<{ uid: string; name: string; team: string | null }>;
   lessons: Row[];
   inbox: Dict[];
   certs: Row[];
@@ -147,6 +148,15 @@ const fields: Dict = {
   video: "Video bağlantısı",
   skill: "Uzmanlık",
   seats: "Kontenjan",
+  programmerSeats: "Programcı kontenjanı (0=sınırsız)",
+  designerSeats: "Tasarımcı kontenjanı (0=sınırsız)",
+  teamSize: "Varsayılan takım boyutu",
+  programmersPerTeam: "Takım başına min. programcı",
+  designersPerTeam: "Takım başına min. tasarımcı",
+  minProgrammers: "Min. programcı / takım",
+  minDesigners: "Min. tasarımcı / takım",
+  teamCount: "Takım sayısı",
+  creativeDeadline: "Yaratıcı girdi son tarihi",
   theme: "Yarışma teması",
   color: "Vurgu rengi",
   place: "Konum",
@@ -197,7 +207,16 @@ const fields: Dict = {
   bio: "Hakkımda",
 };
 type Field = string | [string, string[], string?];
-const dtKeys = ["at", "due", "opens", "closes", "starts", "ends", "results"];
+const dtKeys = [
+  "at",
+  "due",
+  "opens",
+  "closes",
+  "starts",
+  "ends",
+  "results",
+  "creativeDeadline",
+];
 const roles = ["Organizatör", "Eğitmen", "Yardımcı", "Jüri", "Mentor"];
 const money = (n: number) =>
   n.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
@@ -380,6 +399,8 @@ export default function Page() {
         "final",
         "publish",
         "allocate",
+        "reallocate",
+        "withdraw",
         "paid",
         "pay",
         "revoke",
@@ -594,15 +615,18 @@ export default function Page() {
         {inputs.map((f) => {
           const [raw, opts, caption] =
               typeof f === "string" ? [f, undefined, undefined] : f,
-            k = raw.replace("?", ""),
+            k = raw.split(":")[0].replace("?", ""),
             req = !raw.includes("?"),
             val = defaults[k] ?? "",
             type = dtKeys.includes(k)
               ? "datetime-local"
-              : ["email", "password", "currentPassword", "color"].includes(k)
+              : ["email", "password", "currentPassword", "color"].includes(k) ||
+                  raw.includes(":color")
                 ? k === "currentPassword"
                   ? "password"
-                  : k
+                  : raw.includes(":color")
+                    ? "color"
+                    : k
                 : [
                       "github",
                       "repo",
@@ -636,7 +660,7 @@ export default function Page() {
                   accept={
                     a === "apply" || a === "updateApplication"
                       ? ".pdf"
-                      : a === "post"
+                      : a === "post" || a === "team"
                         ? ".png,.jpg,.jpeg"
                         : ".zip,.html"
                   }
@@ -859,6 +883,17 @@ export default function Page() {
         const cleanLabel = labelPart.replace(/\?$/, "").trim();
         return [optional ? "q" + i + "?" : "q" + i, [], cleanLabel];
       });
+  const creativeFields = (s: string): Field[] =>
+    String(s || "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((v, i) => {
+        const [labelPart, typePart] = v.split("|").map((p) => p.trim());
+        const isColor =
+          typePart === "color" || /renk|color/i.test(labelPart);
+        return [isColor ? `q${i}:color` : `q${i}`, [], labelPart];
+      });
   const catalog = d.catalog || {
     "Mühendislik Fakültesi": ["Bilgisayar Mühendisliği"],
     "Güzel Sanatlar Fakültesi": ["Grafik Sanatlar"],
@@ -891,6 +926,11 @@ export default function Page() {
     "title",
     ["status", ["Taslak", "Yayında", "Arşiv"]],
     "seats",
+    "programmerSeats?",
+    "designerSeats?",
+    "teamSize?",
+    "programmersPerTeam?",
+    "designersPerTeam?",
     "place",
     "description",
     "theme",
@@ -900,6 +940,7 @@ export default function Page() {
     "starts",
     "ends",
     "results",
+    "creativeDeadline?",
     "questions",
     "criteria",
     "creative",
@@ -918,6 +959,9 @@ export default function Page() {
         starts: inputDate(ev.starts),
         ends: inputDate(ev.ends),
         results: inputDate(ev.results),
+        creativeDeadline: cfg.creativeDeadline
+          ? inputDate(cfg.creativeDeadline)
+          : "",
       }
     : {};
   const count = (d.lessons || []).filter(
@@ -1368,6 +1412,11 @@ export default function Page() {
                 <>
                   <p>Devam oranı %{attendance(u.id)}</p>
                   {nav("Takım", team?.name || "Takımım")}
+                  {active &&
+                    section(
+                      "Etkinlikten / takımdan ayrıl",
+                      form("withdraw", "Ayrıl", ["reason?"]),
+                    )}
                 </>
               )}
             </article>
@@ -1415,21 +1464,55 @@ export default function Page() {
             active &&
             section(
               "Yaratıcı girdilerim",
-              form("creative", "Gönder", dynamic(cfg.creative)),
+              form(
+                "creative",
+                "Kaydet / Güncelle",
+                creativeFields(cfg.creative),
+                {},
+                (() => {
+                  const mine = list("creative").find((x) => x.uid === u.id);
+                  const ans = Array.isArray(mine?.body?.answers)
+                    ? mine.body.answers
+                    : [];
+                  return Object.fromEntries(
+                    creativeFields(cfg.creative).map((f, idx) => {
+                      const rawKey = typeof f === "string" ? f : f[0];
+                      const cleanKey = rawKey.split(":")[0];
+                      const isColor = rawKey.includes(":color");
+                      return [
+                        cleanKey,
+                        String(ans[idx] || (isColor ? "#68e3ff" : "")),
+                      ];
+                    }),
+                  );
+                })(),
+              ),
             )}
           {org &&
             active &&
             section(
               "Dağılımı yönet",
               <>
-                {form("preview", "Ön izle", ["size"], {}, { size: "4" })}
+                {form(
+                  "preview",
+                  "Ön izle",
+                  ["size", "teamCount?", "minProgrammers?", "minDesigners?"],
+                  {},
+                  { size: String(cfg.teamSize || "3") },
+                )}
                 {!!preview.length &&
                   form(
                     "allocate",
                     "Dağılımı uygula",
                     [
                       "prefix",
-                      ...preview.map((p): Field => [p.uid, [], p.name]),
+                      ...preview.map(
+                        (p): Field => [
+                          p.uid,
+                          [],
+                          p.name + " (" + (p.category || p.skill || "—") + ")",
+                        ],
+                      ),
                     ],
                     { size },
                     {
@@ -1439,14 +1522,44 @@ export default function Page() {
                       ),
                     },
                   )}
-                {form("move", "Taşı", [sel, ["team", teamOpts]])}
+                {form(
+                  "reallocate",
+                  "Takımları yeniden oluştur",
+                  [
+                    "size",
+                    "prefix?",
+                    "minProgrammers?",
+                    "minDesigners?",
+                    "reason?",
+                  ],
+                  {},
+                  { size: String(cfg.teamSize || "3"), prefix: "Takım" },
+                )}
+                {form("move", "Taşı", [sel, ["team", teamOpts], "reason?"])}
               </>,
             )}
+          {org && !!d.missingCreative?.length && (
+            <article>
+              <h3>Eksik yaratıcı girdiler ({d.missingCreative.length})</h3>
+              <p>{d.missingCreative.map((x) => x.name).join(" · ")}</p>
+            </article>
+          )}
           {teams
             .filter((t) => org || t.id === team?.id)
             .map((t) => (
               <article key={t.id}>
-                <h3>{t.name}</h3>
+                <div className="row">
+                  {t.logo && (
+                    <Image
+                      unoptimized
+                      width={48}
+                      height={48}
+                      src={"/api/file?id=" + t.logo}
+                      alt={t.name}
+                    />
+                  )}
+                  <h3>{t.name}</h3>
+                </div>
                 <p>
                   {people
                     .filter((p) => p.team === t.id)
@@ -1463,13 +1576,19 @@ export default function Page() {
                       {form(
                         "team",
                         "Güncelle",
-                        [["name", [], "Takım adı"], "text", "repo?"],
+                        [
+                          ["name", [], "Takım adı"],
+                          "text",
+                          "repo?",
+                          ["upload?", [], "Takım logosu (PNG/JPEG)"],
+                        ],
                         {},
                         { name: t.name, text: t.profile, repo: t.repo },
                       )}
                       {form("task", "Görev ekle", ["text"])}
                       {form("log", "Devlog ekle", ["text"])}
                       {form("mentor", "Mentor iste", ["text"])}
+                      {form("withdraw", "Takımdan ayrıl", ["reason?"])}
                     </>,
                   )}
                 <div className="board">

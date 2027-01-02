@@ -197,12 +197,15 @@ export async function read(
     org,
     uid,
   );
-  const teams = await q(
-    "select id,name,profile,case when $2 or id=$3 then repo end repo from teams where e=$1 order by name",
-    e,
-    org,
-    team,
-  );
+  const teams =
+    org || member || staff || ev.config?.publicTeams !== false
+      ? await q(
+          "select id,name,profile,logo,case when $2 or id=$3 then repo end repo from teams where e=$1 order by name",
+          e,
+          org,
+          team,
+        )
+      : [];
   const games = await q(
     `select g.*,t.name,(select mime='text/html' from files where id=g.asset) playable,(select count(*) from votes where game=g.id) votes,exists(select from votes where game=g.id and uid=$2) voted,
  case when $3 or now()>=ev.results then (select round(avg(score),2) from jury where game=g.id and approved) end score,
@@ -219,7 +222,7 @@ export async function read(
     judge,
   );
   const entries = await q(
-    `select x.*,name from entries x join users on users.id=x.uid where x.e=$1 and ($2 or (not x.hidden and (x.kind='sponsor' or (x.kind='award' and $7) or (x.kind in ('post','like','comment') and (x.body->>'visibility'='Herkes' or $3)) or (x.kind in ('question','answer') and ($3 or $4)) or ((x.kind in ('task','log','mentor','support') and team=$5 or x.kind in ('mentor','support') and $8)) or (x.kind in ('creative','excuse','rating','report') and uid=$6)))) order by created desc`,
+    `select x.*,name from entries x join users on users.id=x.uid where x.e=$1 and ($2 or (not x.hidden and (x.kind='sponsor' or (x.kind='award' and $7) or (x.kind in ('post','like','comment') and (x.body->>'visibility'='Herkes' or $3)) or (x.kind in ('question','answer') and ($3 or $4)) or ((x.kind in ('task','log','mentor','support') and team=$5 or x.kind in ('mentor','support') and $8)) or (x.kind='creative' and (x.uid=$6 or ($5::uuid is not null and exists(select 1 from applications ca where ca.e=x.e and ca.uid=x.uid and ca.team=$5 and ca.state='Katılıyor')))) or (x.kind in ('excuse','rating','report') and uid=$6)))) order by created desc`,
     e,
     org,
     member,
@@ -229,6 +232,12 @@ export async function read(
     ev.results <= new Date(),
     ev.roles.includes("Mentor"),
   );
+  const missingCreative = org
+    ? await q(
+        "select a.uid,u.name,a.team from applications a join users u on u.id=a.uid where a.e=$1 and a.state='Katılıyor' and not exists(select 1 from entries x where x.e=a.e and x.uid=a.uid and x.kind='creative') order by u.name",
+        e,
+      )
+    : [];
   if (!org)
     for (const row of entries)
       if (row.kind === "sponsor") row.body = { text: row.body.text };
@@ -269,6 +278,7 @@ export async function read(
     teams,
     games,
     entries,
+    missingCreative,
     certs,
     audit,
   });

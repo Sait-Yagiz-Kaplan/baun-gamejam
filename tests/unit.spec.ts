@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import {
   weighted,
   distribute,
+  distributeBalanced,
+  parseCreativeDefs,
   password,
   isBaunEmail,
   isValidStudentNumber,
@@ -74,4 +76,46 @@ test("Telefon, GNO, dinamik soru ve öncelik puanı kuralları", () => {
   expect(qs[2].fieldType).toBe("textarea");
   expect(computePriorityScore(80, "2", 1, 5, 5).priorityScore).toBe(90);
   expect(computePriorityScore(80, "1", 0, 5, 5).priorityScore).toBe(80);
+});
+test("Kategori dengeli takım dağılımı ve yaratıcı girdi şeması", () => {
+  const shortage = distributeBalanced(
+    [
+      { uid: "p1", category: "Programcı" },
+      { uid: "p2", category: "Programcı" },
+      { uid: "p3", category: "Programcı" },
+      { uid: "d1", category: "Tasarımcı" },
+    ],
+    { size: 2 },
+  );
+  expect(shortage.ok).toBe(false);
+
+  const balanced = distributeBalanced(
+    [
+      { uid: "p1", category: "Programcı" },
+      { uid: "p2", category: "Programcı" },
+      { uid: "p3", category: "Programcı" },
+      { uid: "p4", category: "Programcı" },
+      { uid: "d1", category: "Tasarımcı" },
+      { uid: "d2", category: "Tasarımcı" },
+    ],
+    { size: 3, minProgrammers: 2, minDesigners: 1 },
+  );
+  expect(balanced.ok).toBe(true);
+  expect(balanced.teamCount).toBe(2);
+  for (const t of [1, 2]) {
+    const members = balanced.assignments.filter((x) => x.team === t);
+    expect(members.filter((x) => x.category === "Programcı")).toHaveLength(2);
+    expect(members.filter((x) => x.category === "Tasarımcı")).toHaveLength(1);
+  }
+
+  const cDefs = parseCreativeDefs(
+    "Kavram 1|concept,Kavram 2|concept,Renk 1|color,Renk 2|color,Cümle|sentence",
+  );
+  expect(cDefs.map((x) => x.type)).toEqual([
+    "concept",
+    "concept",
+    "color",
+    "color",
+    "sentence",
+  ]);
 });

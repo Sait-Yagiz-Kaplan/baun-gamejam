@@ -14,7 +14,9 @@ import {
 } from "./core";
 import {
   weighted,
-  distribute,
+  distributeBalanced,
+  normalizeCategory,
+  parseCreativeDefs,
   digest,
   token,
   isBaunEmail,
@@ -59,6 +61,12 @@ export async function mutate(
       "update users set disabled=not disabled where id=$1 and not admin returning disabled",
       targetId,
     );
+    if (updated.disabled) {
+      await q(
+        "update applications set state='Ayrıldı',team=null,reason='Hesap yönetici tarafından pasifleştirildi' where uid=$1 and state in ('Katılıyor','Davet') and exists(select 1 from events where id=applications.e and status<>'Arşiv')",
+        targetId,
+      );
+    }
     await q("delete from tickets where uid=$1", targetId);
     await q(
       "insert into audit(uid,action,details) values($1,'access',$2)",
@@ -247,6 +255,52 @@ export async function mutate(
           b.priorityBonusRejected !== ""
             ? num(b.priorityBonusRejected, 50, 0)
             : Number(c?.priorityBonusRejected ?? 5),
+        programmerSeats:
+          b.programmerSeats !== undefined && b.programmerSeats !== ""
+            ? num(b.programmerSeats, 5000, 0)
+            : Number(c?.programmerSeats ?? 0),
+        designerSeats:
+          b.designerSeats !== undefined && b.designerSeats !== ""
+            ? num(b.designerSeats, 5000, 0)
+            : Number(c?.designerSeats ?? 0),
+        teamSize:
+          b.teamSize !== undefined && b.teamSize !== ""
+            ? num(b.teamSize, 20, 1)
+            : Number(c?.teamSize ?? 3),
+        programmersPerTeam:
+          b.programmersPerTeam !== undefined && b.programmersPerTeam !== ""
+            ? num(b.programmersPerTeam, 20, 0)
+            : c?.programmersPerTeam !== undefined
+              ? Number(c.programmersPerTeam)
+              : undefined,
+        designersPerTeam:
+          b.designersPerTeam !== undefined && b.designersPerTeam !== ""
+            ? num(b.designersPerTeam, 20, 0)
+            : c?.designersPerTeam !== undefined
+              ? Number(c.designersPerTeam)
+              : undefined,
+        allowOverbookInvites:
+          b.allowOverbookInvites !== undefined
+            ? b.allowOverbookInvites === "true" || b.allowOverbookInvites === "1"
+            : Boolean(c?.allowOverbookInvites ?? false),
+        creativeDeadline:
+          b.creativeDeadline !== undefined
+            ? b.creativeDeadline
+              ? stamp(b.creativeDeadline).toISOString()
+              : ""
+            : c?.creativeDeadline || "",
+        publicSchedule:
+          b.publicSchedule !== undefined
+            ? b.publicSchedule !== "false" && b.publicSchedule !== "0"
+            : c?.publicSchedule !== false,
+        publicTeams:
+          b.publicTeams !== undefined
+            ? b.publicTeams !== "false" && b.publicTeams !== "0"
+            : c?.publicTeams !== false,
+        publicGallery:
+          b.publicGallery !== undefined
+            ? b.publicGallery !== "false" && b.publicGallery !== "0"
+            : c?.publicGallery !== false,
       };
       if (b.faculties) {
         try {
@@ -707,30 +761,144 @@ export async function mutate(
       );
       break;
     case "preview":
-    case "allocate": {
+    case "allocate":
+    case "reallocate": {
       check(org);
+      const size = num(b.size || String(c?.teamSize || 4), 20);
+      const teamCountOpt = b.teamCount ? num(b.teamCount, 500, 1) : undefined;
+      const minProgOpt =
+        b.minProgrammers !== undefined && b.minProgrammers !== ""
+          ? num(b.minProgrammers, 20, 0)
+          : c?.programmersPerTeam !== undefined
+            ? Number(c.programmersPerTeam)
+            : undefined;
+      const minDesOpt =
+        b.minDesigners !== undefined && b.minDesigners !== ""
+          ? num(b.minDesigners, 20, 0)
+          : c?.designersPerTeam !== undefined
+            ? Number(c.designersPerTeam)
+            : undefined;
+
+      if (a === "reallocate") {
+        check(
+          !(await q("select 1 from games where e=$1 limit 1", e)).length,
+          "Oyun teslimi bulunan etkinlikte tüm takımlar sıfırlanamaz.",
+          409,
+        );
+        const allParticipants = await q(
+          "select uid,name,info->>'category' category,info->>'skill' skill from applications join users on id=uid where e=$1 and state='Katılıyor' order by uid",
+          e,
+        );
+        check(allParticipants.length, "Dağıtılacak katılımcı yok.", 409);
+        const plan = distributeBalanced(allParticipants, {
+          size,
+          teamCount: teamCountOpt,
+          minProgrammers: minProgOpt,
+          minDesigners: minDesOpt,
+        });
+        check(plan.ok, plan.error || "Kategori denge kuralı sağlanamıyor.", 409);
+        await q("update applications set team=null where e=$1", e);
+        await q(
+          "delete from teams where e=$1 and id not in (select distinct team from entries where e=$1 and team is not null)",
+          e,
+        );
+        const map = new Map<number, string>();
+        const prefix = str(b.prefix || "Takım", 40);
+        const suffix = String(Date.now()).slice(-4);
+        const snapshot: Record<string, number> = {};
+        for (const item of plan.assignments) {
+          if (!map.has(item.team)) {
+            map.set(
+              item.team,
+              (
+                await one(
+                  "insert into teams(e,name) values($1,$2) returning id",
+                  e,
+                  prefix + " " + item.team + "-" + suffix,
+                )
+              ).id,
+            );
+          }
+          await q(
+            "update applications set team=$1 where uid=$2 and e=$3",
+            map.get(item.team),
+            item.uid,
+            e,
+          );
+          snapshot[item.uid] = item.team;
+        }
+        const reason = b.reason
+          ? str(b.reason, 300)
+          : "Takımlar yeniden oluşturuldu";
+        await q(
+          "insert into entries(e,uid,kind,body) values($1,$2,'team_history',$3)",
+          e,
+          uid,
+          { action: "reallocate", reason, size, teams: snapshot },
+        );
+        detail.reason = reason;
+        detail.teamCount = map.size;
+        await all("Takım dağılımı yeniden oluşturuldu.");
+        break;
+      }
+
       const people = await q(
-        "select uid,name,info->>'skill' skill from applications join users on id=uid where e=$1 and state='Katılıyor' and team is null order by uid",
+        "select uid,name,info->>'category' category,info->>'skill' skill from applications join users on id=uid where e=$1 and state='Katılıyor' and team is null order by uid",
         e,
       );
       check(people.length, "Dağıtılacak katılımcı yok.", 409);
-      const size = num(b.size, 20);
-      if (a === "preview")
-        return json({
-          preview: distribute(
-            people.map((x) => x.skill),
-            size,
-          ).map(({ i, team }) => ({ ...people[i], team })),
+      if (a === "preview") {
+        const plan = distributeBalanced(people, {
+          size,
+          teamCount: teamCountOpt,
+          minProgrammers: minProgOpt,
+          minDesigners: minDesOpt,
         });
+        check(plan.ok, plan.error || "Kategori denge kuralı sağlanamıyor.", 409);
+        const byUid = new Map(people.map((p) => [p.uid, p]));
+        return json({
+          preview: plan.assignments.map((x) => ({
+            ...byUid.get(x.uid),
+            category: x.category,
+            team: x.team,
+          })),
+        });
+      }
       const map = new Map<number, string>();
       check(people.every((p) => b[p.uid]));
+      const grouped = new Map<number, typeof people>();
       for (const p of people) {
         const n = num(b[p.uid], people.length);
+        const arr = grouped.get(n) || [];
+        arr.push(p);
+        grouped.set(n, arr);
+      }
+      const teamNums = Array.from(grouped.keys());
+      const reqProg =
+        minProgOpt !== undefined
+          ? minProgOpt
+          : teamNums.length >= 2
+            ? 1
+            : 0;
+      const reqDes =
+        minDesOpt !== undefined ? minDesOpt : teamNums.length >= 2 ? 1 : 0;
+      for (const [n, members] of grouped.entries()) {
+        check(members.length <= size, "Takım boyutu aşıldı.", 400);
+        const progCount = members.filter(
+          (m) => normalizeCategory(m.category || m.skill) === "Programcı",
+        ).length;
+        const desCount = members.filter(
+          (m) => normalizeCategory(m.category || m.skill) === "Tasarımcı",
+        ).length;
         check(
-          people.filter((x) => Number(b[x.uid]) === n).length <= size,
-          "Takım boyutu aşıldı.",
-          400,
+          progCount >= reqProg && desCount >= reqDes,
+          `Takım ${n} kategori denge koşulunu sağlamıyor (en az ${reqProg} programcı, ${reqDes} tasarımcı gerekli).`,
+          409,
         );
+      }
+      const snapshot: Record<string, number> = {};
+      for (const p of people) {
+        const n = num(b[p.uid], people.length);
         if (!map.has(n))
           map.set(
             n,
@@ -749,21 +917,89 @@ export async function mutate(
           e,
         );
         detail[p.uid] = n;
+        snapshot[p.uid] = n;
       }
+      await q(
+        "insert into entries(e,uid,kind,body) values($1,$2,'team_history',$3)",
+        e,
+        uid,
+        { action: "allocate", size, teams: snapshot },
+      );
       await all("Takım dağılımı tamamlandı.");
       break;
     }
-    case "move":
+    case "move": {
       check(org);
-      await peer();
+      const target = await peer();
+      const targetTeam = id(b.team);
+      const reason = b.reason ? str(b.reason, 300) : "Organizatör düzenlemesi";
       await q(
         "update applications set team=$1 where e=$2 and uid=$3",
-        id(b.team),
+        targetTeam,
         e,
         b.uid,
       );
-      detail.team = b.team;
+      await q(
+        "insert into entries(e,uid,team,kind,body) values($1,$2,$3,'team_history',$4)",
+        e,
+        uid,
+        targetTeam,
+        {
+          action: "move",
+          targetUid: b.uid,
+          beforeTeam: target.team,
+          afterTeam: targetTeam,
+          reason,
+        },
+      );
+      detail.beforeTeam = target.team;
+      detail.team = targetTeam;
+      detail.reason = reason;
       break;
+    }
+    case "withdraw": {
+      const targetUid = b.uid && org ? id(b.uid) : uid;
+      check(targetUid === uid || org);
+      const targetApp = await one(
+        "select * from applications where e=$1 and uid=$2 and state in ('Katılıyor','Davet')",
+        e,
+        targetUid,
+      );
+      const reason = b.reason ? str(b.reason, 300) : "Katılımcı ayrıldı";
+      const prevTeam = targetApp.team;
+      await q(
+        "update applications set state='Ayrıldı',team=null,reason=$3 where e=$1 and uid=$2",
+        e,
+        targetUid,
+        reason,
+      );
+      if (prevTeam) {
+        await q(
+          "insert into entries(e,uid,team,kind,body) values($1,$2,$3,'team_history',$4)",
+          e,
+          uid,
+          prevTeam,
+          { action: "withdraw", targetUid, previousTeam: prevTeam, reason },
+        );
+        await q(
+          "insert into messages(uid,e,body) select uid,e,$2 from applications where e=$1 and team=$3 and state='Katılıyor'",
+          e,
+          ev.title + " · Takımınızdan bir üye ayrıldı.",
+          prevTeam,
+        );
+      }
+      await q(
+        "insert into messages(uid,e,body) select uid,$1,$2 from roles where e=$1 and role='Organizatör'",
+        e,
+        ev.title + " · Katılımcı ayrıldı (" + reason + ").",
+      );
+      detail.target = targetUid;
+      detail.previousTeam = prevTeam;
+      detail.previousState = targetApp.state;
+      detail.newState = "Ayrıldı";
+      detail.reason = reason;
+      break;
+    }
     case "support": {
       check(org || roles.includes("Mentor"));
       const ticket = await one(
@@ -779,16 +1015,34 @@ export async function mutate(
       );
       break;
     }
-    case "team":
+    case "team": {
       check(member && team);
-      await q(
-        "update teams set profile=$1,repo=$2,name=$3 where id=$4",
-        str(b.text),
-        url(b.repo),
-        str(b.name),
-        team,
-      );
+      if (b.file) {
+        await one(
+          "select 1 from files where id=$1 and e=$2 and uid=$3 and mime like 'image/%'",
+          id(b.file),
+          e,
+          uid,
+        );
+        await q(
+          "update teams set profile=$1,repo=$2,name=$3,logo=$4 where id=$5",
+          str(b.text),
+          url(b.repo),
+          str(b.name),
+          b.file,
+          team,
+        );
+      } else {
+        await q(
+          "update teams set profile=$1,repo=$2,name=$3 where id=$4",
+          str(b.text),
+          url(b.repo),
+          str(b.name),
+          team,
+        );
+      }
       break;
+    }
     case "task":
     case "log":
     case "mentor":
@@ -806,14 +1060,50 @@ export async function mutate(
         team,
       );
       break;
-    case "creative":
+    case "creative": {
       check(member);
-      await entry({
-        answers: String(c.creative)
-          .split(",")
-          .map((_, i) => str(b["q" + i])),
+      if (c.creativeDeadline) {
+        const due = new Date(c.creativeDeadline);
+        check(
+          !Number.isNaN(due.getTime()) && now <= due,
+          "Yaratıcı girdi gönderim süresi doldu.",
+          409,
+        );
+      }
+      const defs = parseCreativeDefs(String(c.creative || ""));
+      const items = defs.map((def) => {
+        const val = str(b[def.key], 500);
+        if (def.type === "color") {
+          check(
+            /^#[0-9a-f]{6}$/i.test(val),
+            `${def.label} için geçerli renk kodu (#RRGGBB) seçin.`,
+            400,
+          );
+        }
+        return { label: def.label, type: def.type, value: val };
       });
+      const body = {
+        items,
+        answers: items.map((x) => x.value),
+      };
+      const [existing] = await q(
+        "select id from entries where e=$1 and uid=$2 and kind='creative' order by created desc limit 1",
+        e,
+        uid,
+      );
+      if (existing) {
+        await q(
+          "update entries set body=$1,team=$2,created=now() where id=$3",
+          body,
+          team || null,
+          existing.id,
+        );
+        detail.updated = true;
+      } else {
+        await entry(body, team || null);
+      }
       break;
+    }
     case "submit": {
       check(
         member && team && now >= ev.starts && now < ev.ends,

@@ -87,13 +87,21 @@ export async function POST(r: NextRequest, { params }: Context) {
       "İstek boyutu aşıldı.",
       413,
     );
-    const b = await r.json();
+    const rawBody = await r.json();
     check(
-      b &&
-        typeof b === "object" &&
-        Object.values(b).every((x) => typeof x === "string"),
+      rawBody &&
+        typeof rawBody === "object" &&
+        !Array.isArray(rawBody) &&
+        Object.values(rawBody).every((x) =>
+          ["string", "number", "boolean"].includes(typeof x),
+        ),
       "Geçersiz alan.",
       400,
+    );
+    const b: Record<string, string> = Object.fromEntries(
+      Object.entries(rawBody as Record<string, string | number | boolean>).map(
+        ([k, v]) => [k, String(v)],
+      ),
     );
     if (
       [

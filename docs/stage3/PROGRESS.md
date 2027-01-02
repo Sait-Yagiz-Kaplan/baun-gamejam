@@ -81,3 +81,31 @@ Running 45 tests using 1 worker
   45 passed (26.6s)
 ```
 - **Çözülemeyenler:** `03.j` (başvuru e-postasının yerel SMTP sink üzerinden gerçek gönderim ve tekrar deneme kanıtı) Grup 4 kapsamında doğrulanacak.
+
+## Grup 3 — Kontenjan, Takım Kategori Dengesi ve Ayrılma
+
+- **Kapsanan madde ID'leri:** `R011` (`02.e`), `R056` (`09.a`), `R057` (`09.b`), `R058` (`09.c`), `R059` (`10.a`), `R060` (`10.b`), `R061` (`10.c`), `R062` (`10.d`), `R063` (`10.e`), `R103` (`20.a`); Kabul: `ACC-02`, `ACC-10`, `ACC-12`
+- **Yapılan değişiklikler:**
+  - `db/005.sql`: `applications.state` için `'Ayrıldı'` durumu, `teams.logo` sütunu, `capacity()` PostgreSQL tetikleyicisinde programcı/tasarımcı kategori kontenjanı ve son kontenjan eşzamanlı `Katılıyor` kilidi.
+  - `packages/domain/index.mjs`: `normalizeCategory`, `parseCreativeDefs`, `distributeBalanced` (kategori dengeli rastgele dağıtım ve yetersiz tasarımcı/programcı reddi).
+  - `lib/actions.ts` & `lib/core.ts` & `lib/read.ts` & `lib/files.ts`: `preview`/`allocate`/`reallocate` kategori denge denetimi ve `team_history`; gerekçeli `move`; `POST /api/withdraw` ile ayrılma ve anında yetki iptali (hesap pasifleştirmede de takım üyeliği temizlenir); `team` logo yükleme; `creative` 2 kavram + 2 renk seçici + 1 cümle, son tarih, upsert, `missingCreative` takibi, takım öncesi gizlilik ve takım sonrası yalnızca kendi takımı görünürlüğü.
+  - `app/page.tsx`, `app/api/[action]/route.ts`, `app/api/openapi/route.ts`, `scripts/db.mjs`, `tests/api.spec.ts`, `tests/unit.spec.ts`, `tests/group3-compliance.spec.ts`.
+- **Kontrol/Lint/Build:** `tsc --noEmit`: exit 0; `eslint app lib`: exit 0; `next build`: exit 0.
+- **Test çıktısı (`node scripts/test.mjs`):**
+```text
+İzole şema test_9e7a96c9347453fb
+Veritabanı hazır
+Running 50 tests using 1 worker
+  ok  1..24 tests\api.spec.ts (24/24 passed)
+  ok 25..30 tests\browser.spec.ts (6/6 passed; 40 seri istek p50 / p95 (ms) 10.73 15.86)
+  ok 31..32 tests\flows.spec.ts (2/2 passed)
+  ok 33..36 tests\group1-compliance.spec.ts (4/4 passed)
+  ok 37..38 tests\group2-compliance.spec.ts (2/2 passed)
+  ok 39 tests\group3-compliance.spec.ts › G3-01 ACC-02 Son kontenjan için iki eşzamanlı katılım onayı (accept) yarışı ve kategori kontenjanı (2.2s)
+  ok 40 tests\group3-compliance.spec.ts › G3-02 ACC-10 Tasarımcı yetersizliğinde ret, dengeli 2P+1D takım oluşturma, yeniden dağıtım ve geçmiş (2.9s)
+  ok 41 tests\group3-compliance.spec.ts › G3-03 ACC-12 Takımdan ayrılma (withdraw), yetkilerin anında kalkması ve takım logosu (879ms)
+  ok 42 tests\group3-compliance.spec.ts › G3-04 Yaratıcı girdiler: 2 kavram + 2 renk + 1 cümle, güncelleme, takım öncesi gizlilik ve takım sonrası yalnız kendi takımı (1.9s)
+  ok 43..50 tests\unit.spec.ts (8/8 passed)
+  50 passed (32.5s)
+```
+- **Çözülemeyenler:** Grup 3 kapsamındaki tüm maddeler tamamlandı ve doğrulandı.
