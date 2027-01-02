@@ -176,7 +176,7 @@ test("G5-02 ACC-11 Yarışma teması erken okunamaz (tüm yetkisiz roller) ve e�
   await db.query("insert into roles values($1,$2,'Organizatör'),($1,$3,'Jüri'),($1,$4,'Eğitmen')", [eid, orgUid, jUid, tUid]);
   const tid = (await db.query("insert into teams(e,name) values($1,'G5 Takımı') returning id", [eid])).rows[0].id;
   for (const u of [p1, p2]) {
-    await db.query("insert into applications(e,uid,info,verified,state,team) values($1,$2,$3,true,'Katılıyor',$4)", [eid, u, { category: "Programcı" }, tid]);
+    await db.query("insert into applications(e,uid,info,verified,verification_status,verification_method,state,team) values($1,$2,$3,true,'Doğrulandı','synthetic_seed','Katılıyor',$4)", [eid, u, { category: "Programcı" }, tid]);
   }
 
   const p1Ctx = await loginAs(p1Email, pass);
@@ -280,7 +280,7 @@ test("G5-03 ACC-14/15/24 Per-game jüri ataması, hatalı ağırlık reddi, kend
   ).rows[0].id as string;
   await db.query("insert into roles values($1,$2,'Organizatör'),($1,$3,'Jüri'),($1,$4,'Jüri')", [eid, orgUid, j1, j2]);
   const tid = (await db.query("insert into teams(e,name) values($1,'Oyun Takımı') returning id", [eid])).rows[0].id;
-  await db.query("insert into applications(e,uid,info,verified,state,team) values($1,$2,$3,true,'Katılıyor',$4)", [eid, mem, { category: "Programcı", faculty: "Mühendislik Fakültesi", grade: "2" }, tid]);
+  await db.query("insert into applications(e,uid,info,verified,verification_status,verification_method,state,team) values($1,$2,$3,true,'Doğrulandı','synthetic_seed','Katılıyor',$4)", [eid, mem, { category: "Programcı", faculty: "Mühendislik Fakültesi", grade: "2" }, tid]);
   const gid = (await db.query("insert into games(e,team,uid,version,info,final,public) values($1,$2,$3,1,$4,true,true) returning id", [eid, tid, mem, { title: "Jüri Oyunu" }])).rows[0].id;
 
   // Assign ONLY j1 to this game -> j2 gets 403, j1 succeeds!

@@ -19,7 +19,7 @@ export async function schedule(c) {
           rows: [next],
         } = await c.query(
           `update applications set state='Davet',deadline=now()+interval '48 hours' where e=$1 and uid=(
- select a.uid from applications a join users u on a.uid=u.id where a.e=$1 and state='Yedek' and verified and not disabled and active
+ select a.uid from applications a join users u on a.uid=u.id where a.e=$1 and state='Yedek' and verified and verification_status='Doğrulandı' and not disabled and active
  order by (select avg(score) from reviews r where r.e=a.e and r.applicant=a.uid) desc nulls last,created,a.uid limit 1
  ) returning uid`,
           [ev.id],

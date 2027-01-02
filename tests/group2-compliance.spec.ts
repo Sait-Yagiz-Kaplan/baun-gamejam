@@ -131,7 +131,7 @@ test("G2-02 2./3. sınıf önceliği, önceki yıl ret önceliği (ACC-03), öze
 
   // Insert prior-year rejection for uid3 on archiveEv
   await db.query(
-    "insert into applications(e,uid,info,verified,state,reason) values($1,$2,$3,true,'Ret','Kontenjan doluydu')",
+    "insert into applications(e,uid,info,verified,verification_status,verification_method,state,reason) values($1,$2,$3,true,'Doğrulandı','synthetic_seed','Ret','Kontenjan doluydu')",
     [archiveEv, uid3, { category: "Tasarımcı", grade: "2", gpa: 3.0 }],
   );
 

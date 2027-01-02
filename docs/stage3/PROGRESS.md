@@ -265,3 +265,40 @@ Running 67 tests using 1 worker
   67 passed (48.2s)
 ```
 - **Çözülemeyenler / Çevrimdışı kapsam sınırları:** `23.d` (canlı TLS/HTTPS kısmi) ve `27.g` (canlı internet yayını doğrulanamadı) çevrimdışı geliştirme/test kapsamı dışındadır ve raporlanmıştır.
+
+## P0 Düzeltme — Öğrenci Doğrulama Bütünlüğü (`e6fb55a` sonrası)
+
+- **Düzeltilen P0 bulguları:**
+  1. `db/008.sql` (`db/003.sql` tarihsel migrasyonu korunarak): Gerçek/eski kanıtsız `verified=true` satırlarının `synthetic_seed` / `Doğrulandı` olarak yanlış etiketlenmesini giderir; bu kayıtları sıfır veri kaybıyla `legacy_review_required` / `Beklemede` (`verified=false`) durumuna çeker (`Davet` satırları güvenli biçimde `İncelemede`ye alınır, `Katılıyor`/arşiv geçmişi korunur). Yalnız izole `DEMO=1` demo tohum kayıtları `synthetic_seed` kalır; ayrıca `verified_manual_evidence_chk` DB kısıtı kanıtsız `manual_evidence` / tutarsız `verified` yazımını SQLSTATE `23514` ile engeller.
+  2. `lib/actions.ts` (`admitAccount`, `verify`, `decide`, `accept`, `decline`) ve `scripts/tasks.mjs`: `admitAccount` artık gerçek transkript + öğrenci no + manuel organizatör incelemesi olmadan ASLA `verified=true`, `manual_evidence`, `Davet` veya katılımcı/takım yetkisi vermez; bekleyen hesap ve tek kullanımlık doğrulama daveti oluşturur (`verificationRequired: true, invitedForAdmission: false`). Var olan gerçek manuel doğrulama kanıtını (`verified_by`, `verified_at`, `verification_note`, `transcript`) ise eksiksiz korur; `decide`/`accept`/`decline`/`schedule` tümü `verified and verification_status='Doğrulandı'` şartını zorunlu kılar.
+  3. `lib/actions.ts` (`updateApplication`): Aynı transkriptle dahi öğrenci numarası, ad-soyad, fakülte, bölüm, sınıf, GNO, kategori veya telefon değiştiğinde doğrulama derhal `verified=false`, `verification_status='Beklemede'`, `verification_method='re_review_required'` olarak geçersiz kılınır ve organizatörler bilgilendirilir; `İncelemede` dışındaki tüm durumlarda (`Davet`, `Katılıyor`, `Yedek`, `Ret`, `Süresi doldu`, `Ayrıldı`) güncelleme HTTP `409` ile engellenir.
+- **Yeni ve güncellenen testler:** `tests/p0-verification-regression.spec.ts` (`P0-01`, `P0-02`, `P0-03`), `tests/group4-compliance.spec.ts` (`G4-02` gerçek doğrulanmış sentetik aday akışı), `tests/group2-compliance.spec.ts`, `tests/group3-compliance.spec.ts`, `tests/group5-compliance.spec.ts`.
+- **Kontrol/Lint/Build/Audit:**
+  - `tsc --noEmit`: exit 0
+  - `eslint app lib`: exit 0
+  - `next build`: exit 0
+  - `pnpm audit --prod`: `No known vulnerabilities found` (exit 0)
+- **Test çıktısı (`node scripts/test.mjs`):**
+```text
+İzole şema test_9a5d1c30f149c274
+Veritabanı hazır
+Running 70 tests using 1 worker
+  ok  1..24 tests\api.spec.ts (24/24 passed)
+  ok  25..30 tests\browser.spec.ts (6/6 passed; 40 seri istek p50 / p95 (ms) 11.21 13.72)
+  ok  31..32 tests\flows.spec.ts (2/2 passed)
+  ok  33..36 tests\group1-compliance.spec.ts (4/4 passed)
+  ok  37..38 tests\group2-compliance.spec.ts (2/2 passed)
+  ok  39..42 tests\group3-compliance.spec.ts (4/4 passed)
+  ok  43..46 tests\group4-compliance.spec.ts (4/4 passed)
+  ok  47..49 tests\group5-compliance.spec.ts (3/3 passed)
+  ok  50..52 tests\group6-compliance.spec.ts (3/3 passed)
+  ok  53..55 tests\group7-ui-perf.spec.ts (3/3 passed; 20 eszamanli GET /api/state p50 179.86ms / p95 271.75ms / toplam 275.36ms)
+  ok  56..58 tests\group8-docs-ops.spec.ts (3/3 passed)
+  ok  59 tests\p0-verification-regression.spec.ts › P0-01 Eski verified=true kayıtları 008.sql ile synthetic_seed yerine legacy_review_required/Beklemede olur ve gerçek kayıt kaybı yaşanmaz (327ms)
+  ok  60 tests\p0-verification-regression.spec.ts › P0-02 admitAccount transkript/manuel kanıt olmadan sahte doğrulama veya katılımcı kabulü vermez; gerçek kanıtı korur (1.2s)
+  ok  61 tests\p0-verification-regression.spec.ts › P0-03 updateApplication aynı transkriptle öğrenci no/kimlik değişiminde doğrulamayı geçersiz kılar ve davet/kabul durumunda engellenir (1.0s)
+  ok  62..70 tests\unit.spec.ts (9/9 passed)
+  70 passed (53.2s)
+No known vulnerabilities found
+```
+- **Dürüstlük ve kapsam notu:** 148 matrisi (`142 Tamamlandı / 5 Kısmi / 1 Doğrulanamadı`) ve 24 kabul tablosu (`22 Tamamlandı / 2 Kısmi`) çevrimdışı sınırlar (`03.e` canlı BAÜN posta kutusu, `23.d` canlı TLS, `24.b`/`ACC-19` canlı zararlı ikili ve Linux `clamd`, `ACC-21` canlı GitHub API, `25.c` tam WCAG/axe, `25.h` üretim yük testi, `27.g` canlı yayın) açıkça belirtilerek güncellendi.

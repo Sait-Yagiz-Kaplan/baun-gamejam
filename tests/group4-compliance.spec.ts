@@ -76,7 +76,7 @@ test("G4-01 ACC-04 Yerel loopback SMTP hatasında kabul korunur ve tekrar deneme
   const targetUid = await makeUser(email, "SMTP Adayı", pass);
   const eid = await createEvent(orgUid, "SMTP");
   await db.query(
-    "insert into applications(e,uid,info,verified,state) values($1,$2,$3,true,'İncelemede')",
+    "insert into applications(e,uid,info,verified,verification_status,verification_method,state) values($1,$2,$3,true,'Doğrulandı','synthetic_seed','İncelemede')",
     [eid, targetUid, { category: "Programcı", grade: "2" }],
   );
 
@@ -160,21 +160,62 @@ test("G4-01 ACC-04 Yerel loopback SMTP hatasında kabul korunur ve tekrar deneme
   }
 });
 
-test("G4-02 ACC-05 Kabul otomatik hesap/tek kullanımlık kimlik bağlantısı ve daveti reddedince yedek daveti", async () => {
+test("G4-02 ACC-05 Kabul tek kullanımlık kimlik bağlantısı (gerçek doğrulanmış sentetik aday) ve daveti reddedince yedek daveti", async () => {
   const orgUid = (await db.query("select id from users where email='org@example.test'")).rows[0].id;
   const orgCtx = await loginAs("org@example.test", process.env.DEMO_PASSWORD!);
   const eid = await createEvent(orgUid, "Admit");
   const newEmail = `g4-admit-${randomUUID().slice(0, 8)}@ogr.balikesir.edu.test`;
+  const initPass = randomUUID() + "Init1!";
+  const candUid = await makeUser(newEmail, "Doğrulanmış Aday", initPass);
 
-  // Organizer admits student who doesn't have an account yet
+  // Genuine synthetic BAUN application + PDF transcript + organizer manual verification
+  const candCtx = await loginAs(newEmail, initPass);
+  const up = await candCtx.post("/api/upload?e=" + eid, {
+    headers: { ...headers, "content-type": "application/pdf" },
+    data: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
+  });
+  expect(up.status()).toBe(200);
+  const { id: pdfId } = await up.json();
   expect(
     (
-      await orgCtx.post("/api/admitAccount", {
+      await candCtx.post("/api/apply", {
         headers,
-        data: { e: eid, email: newEmail, name: "Yeni Kabul", reason: "Asil liste" },
+        data: {
+          e: eid,
+          fullName: "Doğrulanmış Aday",
+          faculty: "Mühendislik Fakültesi",
+          department: "Bilgisayar Mühendisliği",
+          student: "202413709555",
+          phone: "05559998877",
+          grade: "2",
+          gpa: "3.40",
+          category: "Programcı",
+          file: pdfId,
+          q0: "Oyun yapmak istiyorum",
+        },
       })
     ).status(),
   ).toBe(200);
+  await candCtx.dispose();
+
+  expect(
+    (
+      await orgCtx.post("/api/verify", {
+        headers,
+        data: { e: eid, uid: candUid, decision: "Onay", note: "Sentetik transkript incelendi" },
+      })
+    ).status(),
+  ).toBe(200);
+
+  // Organizer invites the genuinely verified applicant via admitAccount -> preserves manual evidence & issues one-time token!
+  const admitRes = await orgCtx.post("/api/admitAccount", {
+    headers,
+    data: { e: eid, email: newEmail, name: "Doğrulanmış Aday", reason: "Asil liste" },
+  });
+  expect(admitRes.status()).toBe(200);
+  const admitJson = await admitRes.json();
+  expect(admitJson.invitedForAdmission).toBe(true);
+  expect(admitJson.verificationRequired).toBe(false);
 
   const { rows: privMsgs } = await db.query(
     "select m.body from messages m join users u on u.id=m.uid where u.email=$1 and m.private order by m.due desc limit 1",
@@ -202,13 +243,19 @@ test("G4-02 ACC-05 Kabul otomatik hesap/tek kullanımlık kimlik bağlantısı v
     ).status(),
   ).toBe(400);
 
-  // Add a waitlisted verified candidate, then newEmail declines invitation -> waitlist candidate automatically promoted!
+  // Add a waitlisted genuinely verified candidate, then newEmail declines invitation -> waitlist candidate automatically promoted!
   const resPass = randomUUID() + "Res1!";
   const resEmail = `g4-res-${randomUUID().slice(0, 8)}@ogr.balikesir.edu.test`;
   const resUid = await makeUser(resEmail, "Yedek Aday", resPass);
+  const resPdf = (
+    await db.query(
+      "insert into files(e,uid,mime,data,size_bytes) values($1,$2,'application/pdf',$3,48) returning id",
+      [eid, resUid, Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")],
+    )
+  ).rows[0].id;
   await db.query(
-    "insert into applications(e,uid,info,verified,state) values($1,$2,$3,true,'Yedek')",
-    [eid, resUid, { category: "Programcı" }],
+    "insert into applications(e,uid,info,transcript,verified,verification_status,verification_method,verified_by,verified_at,state) values($1,$2,$3,$4,true,'Doğrulandı','manual_evidence',$5,now(),'Yedek')",
+    [eid, resUid, { category: "Programcı", student: "202413709556" }, resPdf, orgUid],
   );
 
   const admittedCtx = await loginAs(newEmail, chosenPass);
@@ -378,7 +425,7 @@ test("G4-04 Çoklu rol sertifikaları, otomatik belge üretimi (issueEligible), 
   ).rows[0].id as string;
   await db.query("insert into roles values($1,$2,'Organizatör'),($1,$3,'Eğitmen'),($1,$4,'Jüri')", [eid, orgUid, tUid, jUid]);
   const tid = (await db.query("insert into teams(e,name) values($1,'Cert Team') returning id", [eid])).rows[0].id;
-  await db.query("insert into applications(e,uid,info,verified,state,team) values($1,$2,$3,true,'Katılıyor',$4)", [eid, pUid, { category: "Programcı" }, tid]);
+  await db.query("insert into applications(e,uid,info,verified,verification_status,verification_method,state,team) values($1,$2,$3,true,'Doğrulandı','synthetic_seed','Katılıyor',$4)", [eid, pUid, { category: "Programcı" }, tid]);
   await db.query("insert into games(e,team,uid,version,info,final,public) values($1,$2,$3,1,$4,true,true)", [eid, tid, pUid, { title: "G4 Game" }]);
   const lId = (await db.query("insert into lessons(e,title,at,minutes,teacher) values($1,'Ders 1',$2,60,$3) returning id", [eid, new Date(now - 2 * hr), tUid])).rows[0].id;
   await db.query("insert into attendance values($1,$2,$3,'Katıldı')", [eid, lId, pUid]);

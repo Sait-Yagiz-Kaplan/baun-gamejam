@@ -527,7 +527,7 @@ export async function mutate(
       if (a === "updateApplication")
         check(
           me && me.state === "İncelemede",
-          "Başvuru yalnızca inceleme aşamasında güncellenebilir.",
+          "Onaylanmış, davet edilmiş veya sonuçlanmış başvuru güncellenemez.",
           409,
         );
       check(
@@ -625,18 +625,63 @@ export async function mutate(
         );
         await notify(uid, "Başvurunuz alındı.");
       } else {
+        const prevInfo = (me.info || {}) as Record<string, unknown>;
         const transcriptChanged = !!(b.file && b.file !== me.transcript);
+        const identityFields: Array<[string, unknown, unknown]> = [
+          ["student", prevInfo.student, info.student],
+          ["fullName", prevInfo.fullName, info.fullName],
+          ["faculty", prevInfo.faculty || prevInfo.school, info.faculty],
+          ["school", prevInfo.school, info.school],
+          ["department", prevInfo.department, info.department],
+          ["grade", prevInfo.grade, info.grade],
+          ["gpa", Number(prevInfo.gpa), Number(info.gpa)],
+          ["category", prevInfo.category, info.category],
+          ["phone", prevInfo.phone, info.phone],
+        ];
+        const changedFields = identityFields
+          .filter(([, prevVal, nextVal]) => String(prevVal ?? "") !== String(nextVal ?? ""))
+          .map(([field]) => field);
+        const identityChanged = changedFields.length > 0;
+        const mustInvalidate =
+          transcriptChanged ||
+          identityChanged ||
+          me.verification_method === "legacy_review_required";
         await q(
-          transcriptChanged
-            ? "update applications set info=$3,transcript=$4,verified=false,verification_status='Beklemede',verification_method='manual_pending',verification_note='',verified_by=null,verified_at=null where e=$1 and uid=$2"
+          mustInvalidate
+            ? "update applications set info=$3,transcript=$4,verified=false,verification_status='Beklemede',verification_method='re_review_required',verification_note=$5,verified_by=null,verified_at=null where e=$1 and uid=$2"
             : "update applications set info=$3 where e=$1 and uid=$2",
           e,
           uid,
           info,
-          ...(transcriptChanged ? [transcriptId] : []),
+          ...(mustInvalidate
+            ? [
+                transcriptId,
+                transcriptChanged
+                  ? "Transkript güncellendi; yeniden manuel doğrulama gerekli"
+                  : "Kimlik/akademik bilgi güncellendi (" +
+                    changedFields.join(", ") +
+                    "); yeniden manuel doğrulama gerekli",
+              ]
+            : []),
         );
+        if (mustInvalidate && me.verified) {
+          await q(
+            "insert into messages(uid,e,body) select uid,$1,$2 from roles where e=$1 and role='Organizatör'",
+            e,
+            ev.title +
+              " · Doğrulanmış başvuru güncellendi, yeniden doğrulama gerekiyor.",
+          );
+        }
         detail.transcriptChanged = transcriptChanged;
-        await notify(uid, "Başvurunuz güncellendi.");
+        detail.identityChanged = identityChanged;
+        detail.changedFields = changedFields;
+        detail.verificationInvalidated = mustInvalidate;
+        await notify(
+          uid,
+          mustInvalidate
+            ? "Başvurunuz güncellendi; öğrencilik durumunuz yeniden manuel doğrulama bekliyor."
+            : "Başvurunuz güncellendi.",
+        );
       }
       break;
     }
@@ -661,6 +706,12 @@ export async function mutate(
           "Transkript PDF belgesi olmadan öğrencilik doğrulanamaz.",
           409,
         );
+        await one(
+          "select 1 from files where id=$1 and e=$2 and uid=$3 and mime='application/pdf'",
+          appRow.transcript,
+          e,
+          targetUid,
+        );
         check(
           isBaunEmail(appRow.email, demo, env.BAUN_EMAIL_DOMAINS),
           "BAÜN kurumsal e-posta adresi olmadan doğrulama yapılamaz.",
@@ -678,6 +729,8 @@ export async function mutate(
           note,
           uid,
         );
+        detail.transcriptRef = appRow.transcript;
+        detail.student = appRow.info?.student;
       } else {
         await q(
           "update applications set verified=false,verification_status='Reddedildi',verification_method='manual_evidence',verification_note=$3,verified_by=$4,verified_at=now() where e=$1 and uid=$2",
@@ -690,6 +743,8 @@ export async function mutate(
       }
       detail.decision = decision;
       detail.method = "manual_evidence";
+      detail.reviewer = uid;
+      detail.obsIntegration = false;
       detail.note = note;
       break;
     }
@@ -713,7 +768,7 @@ export async function mutate(
       );
       const hrs = num(b.hours || "48", 720);
       await one(
-        "update applications set state=$3,reason=$4,deadline=case when $3='Davet' then now()+$5*interval '1 hour' end where e=$1 and uid=$2 and state<>'Katılıyor' and (verified or $3<>'Davet') returning uid",
+        "update applications set state=$3,reason=$4,deadline=case when $3='Davet' then now()+$5*interval '1 hour' end where e=$1 and uid=$2 and state<>'Katılıyor' and ((verified and verification_status='Doğrulandı') or $3<>'Davet') returning uid",
         e,
         id(b.uid),
         b.state,
@@ -757,7 +812,7 @@ export async function mutate(
       const targetEmail = str(b.email, 254).toLowerCase();
       check(
         isBaunEmail(targetEmail, demo, env.BAUN_EMAIL_DOMAINS),
-        "Yalnızca BAÜN e-posta adresi için kabul hesabı açılabilir.",
+        "Yalnızca BAÜN e-posta adresi için hesap daveti oluşturulabilir.",
         400,
       );
       const targetName = str(b.name, 80);
@@ -774,6 +829,21 @@ export async function mutate(
               await password(tempPass),
             )
           ).id;
+      const [existingApp] = await q(
+        "select * from applications where e=$1 and uid=$2",
+        e,
+        targetUid,
+      );
+      const hasVerifiedManualEvidence = Boolean(
+        existingApp &&
+          existingApp.verified === true &&
+          existingApp.verification_status === "Doğrulandı" &&
+          existingApp.verification_method === "manual_evidence" &&
+          existingApp.verified_by &&
+          existingApp.verified_at &&
+          existingApp.transcript &&
+          isValidStudentNumber(existingApp.info?.student || ""),
+      );
       const admitSecret = token();
       await q(
         "insert into tickets values($1,$2,'admit',now()+$3*interval '1 hour')",
@@ -781,39 +851,51 @@ export async function mutate(
         targetUid,
         hrs,
       );
-      await q(
-        "insert into applications(e,uid,info,verified,verification_status,verification_method,state,reason,deadline) values($1,$2,$3,true,'Doğrulandı','manual_evidence','Davet',$4,now()+$5*interval '1 hour') on conflict(e,uid) do update set state='Davet',verified=true,reason=excluded.reason,deadline=excluded.deadline",
-        e,
-        targetUid,
-        {
-          fullName: targetName,
-          email: targetEmail,
-          category: b.category === "Tasarımcı" ? "Tasarımcı" : "Programcı",
-          grade: b.grade || "2",
-          baunEmail: true,
-          academic: true,
-          obsIntegration: false,
-        },
-        str(b.reason || "Kabul edildi"),
-        hrs,
-      );
+      let invitedForAdmission = false;
+      if (hasVerifiedManualEvidence && existingApp.state !== "Katılıyor") {
+        // Preserve existing genuine manual verification evidence (verified_by, verified_at, transcript, note) untouched!
+        await one(
+          "update applications set state='Davet',reason=$3,deadline=now()+$4*interval '1 hour' where e=$1 and uid=$2 and verified and verification_status='Doğrulandı' and verification_method='manual_evidence' returning uid",
+          e,
+          targetUid,
+          str(b.reason || "Kabul edildi"),
+          hrs,
+        );
+        invitedForAdmission = true;
+      }
       await q(
         "insert into messages(e,uid,body,private) values($1,$2,$3,true)",
         e,
         targetUid,
         ev.title +
-          " · Kabul edildiniz! Hesabınızı etkinleştirmek ve parolanızı belirlemek için tek kullanımlık bağlantı:\n" +
+          (invitedForAdmission
+            ? " · Kabul edildiniz! Hesabınızı etkinleştirmek ve parolanızı belirlemek için tek kullanımlık bağlantı:\n"
+            : " · Hesap oluşturma ve doğrulama daveti! Parolanızı belirleyip BAÜN başvuru ve transkript belgenizi yükleyin:\n") +
           origin +
           "/#admit=" +
           admitSecret,
       );
       detail.target = targetUid;
       detail.createdAccount = !existing.length;
-      break;
+      detail.invitedForAdmission = invitedForAdmission;
+      detail.verificationRequired = !hasVerifiedManualEvidence;
+      await q(
+        "insert into audit(uid,e,action,details) values($1,$2,$3,$4)",
+        uid,
+        e,
+        a,
+        sanitizeAudit(detail),
+      );
+      return json({
+        ok: true,
+        accountCreated: !existing.length,
+        invitedForAdmission,
+        verificationRequired: !hasVerifiedManualEvidence,
+      });
     }
     case "accept":
       await one(
-        "update applications set state='Katılıyor' where e=$1 and uid=$2 and state='Davet' and deadline>now() returning uid",
+        "update applications set state='Katılıyor' where e=$1 and uid=$2 and state='Davet' and deadline>now() and verified and verification_status='Doğrulandı' returning uid",
         e,
         uid,
       );
@@ -829,7 +911,7 @@ export async function mutate(
       const [promoted] = await q(
         `update applications set state='Davet',deadline=now()+interval '48 hours' where e=$1 and uid=(
           select a.uid from applications a join users u on a.uid=u.id
-          where a.e=$1 and a.state='Yedek' and a.verified and not u.disabled and u.active
+          where a.e=$1 and a.state='Yedek' and a.verified and a.verification_status='Doğrulandı' and not u.disabled and u.active
           order by (select avg(score) from reviews r where r.e=a.e and r.applicant=a.uid) desc nulls last,a.created,a.uid limit 1
         ) returning uid`,
         e,

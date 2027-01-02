@@ -82,7 +82,7 @@ test("G3-01 ACC-02 Son kontenjan için iki eşzamanlı katılım onayı (accept)
   });
   for (const u of [uA, uB]) {
     await db.query(
-      "insert into applications(e,uid,info,verified,state,deadline) values($1,$2,$3,true,'Davet',now()+interval '24 hours')",
+      "insert into applications(e,uid,info,verified,verification_status,verification_method,state,deadline) values($1,$2,$3,true,'Doğrulandı','synthetic_seed','Davet',now()+interval '24 hours')",
       [eid, u, { category: "Programcı", grade: "2", gpa: 3.5 }],
     );
   }
@@ -116,7 +116,7 @@ test("G3-01 ACC-02 Son kontenjan için iki eşzamanlı katılım onayı (accept)
   const uD1 = await makeUser(eD1, "Des 1", pass);
   for (const [u, cat] of [[uP1, "Programcı"], [uP2, "Programcı"], [uD1, "Tasarımcı"]] as const) {
     await db.query(
-      "insert into applications(e,uid,info,verified,state) values($1,$2,$3,true,'İncelemede')",
+      "insert into applications(e,uid,info,verified,verification_status,verification_method,state) values($1,$2,$3,true,'Doğrulandı','synthetic_seed','İncelemede')",
       [eidCat, u, { category: cat, grade: "2", gpa: 3.5 }],
     );
   }
@@ -142,7 +142,7 @@ test("G3-02 ACC-10 Tasarımcı yetersizliğinde ret, dengeli 2P+1D takım oluşt
     const id = await makeUser(`g3-sh-${idx}-${randomUUID().slice(0, 6)}@ogr.balikesir.edu.test`, `Short ${idx}`, pass);
     shortUsers.push({ id, cat });
     await db.query(
-      "insert into applications(e,uid,info,verified,state) values($1,$2,$3,true,'Katılıyor')",
+      "insert into applications(e,uid,info,verified,verification_status,verification_method,state) values($1,$2,$3,true,'Doğrulandı','synthetic_seed','Katılıyor')",
       [eidShort, id, { category: cat, skill: cat === "Programcı" ? "Programlama" : "Tasarım" }],
     );
   }
@@ -175,7 +175,7 @@ test("G3-02 ACC-10 Tasarımcı yetersizliğinde ret, dengeli 2P+1D takım oluşt
   for (const [idx, cat] of ["Programcı", "Programcı", "Programcı", "Programcı", "Tasarımcı", "Tasarımcı"].entries()) {
     const id = await makeUser(`g3-bal-${idx}-${randomUUID().slice(0, 6)}@ogr.balikesir.edu.test`, `Bal ${idx}`, pass);
     await db.query(
-      "insert into applications(e,uid,info,verified,state) values($1,$2,$3,true,'Katılıyor')",
+      "insert into applications(e,uid,info,verified,verification_status,verification_method,state) values($1,$2,$3,true,'Doğrulandı','synthetic_seed','Katılıyor')",
       [eidBal, id, { category: cat, skill: cat }],
     );
   }
@@ -223,7 +223,7 @@ test("G3-03 ACC-12 Takımdan ayrılma (withdraw), yetkilerin anında kalkması v
   const tid = (await db.query("insert into teams(e,name) values($1,'Ayrılma Takımı') returning id", [eid])).rows[0].id;
   for (const u of [uMember, uMate]) {
     await db.query(
-      "insert into applications(e,uid,info,verified,state,team) values($1,$2,$3,true,'Katılıyor',$4)",
+      "insert into applications(e,uid,info,verified,verification_status,verification_method,state,team) values($1,$2,$3,true,'Doğrulandı','synthetic_seed','Katılıyor',$4)",
       [eid, u, { category: "Programcı" }, tid],
     );
   }
@@ -285,7 +285,7 @@ test("G3-04 Yaratıcı girdiler: 2 kavram + 2 renk + 1 cümle, güncelleme, tak�
   });
   for (const u of [u1, u2, u3]) {
     await db.query(
-      "insert into applications(e,uid,info,verified,state,team) values($1,$2,$3,true,'Katılıyor',null)",
+      "insert into applications(e,uid,info,verified,verification_status,verification_method,state,team) values($1,$2,$3,true,'Doğrulandı','synthetic_seed','Katılıyor',null)",
       [eid, u, { category: "Programcı" }],
     );
   }
