@@ -13,6 +13,12 @@ jobs:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["127.0.0.1:5432:5432"]
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 12
+      scanner:
+        image: clamav/clamav:stable
+        env:
+          CLAMAV_NO_FRESHCLAM: "true"
+        ports: ["127.0.0.1:3310:3310"]
+        options: --health-cmd "/usr/local/bin/clamdcheck.sh" --health-interval 5s --health-timeout 5s --health-retries 24
     env:
       DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
     steps:
@@ -21,6 +27,14 @@ jobs:
         with:
           node-version: 24
       - run: python3 .github/check-ci.py
+      - name: Configure Linux ClamAV client
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clamdscan
+          sudo mkdir -p /etc/clamav
+          printf 'TCPSocket 3310\nTCPAddr 127.0.0.1\n' | sudo tee /etc/clamav/clamd.conf >/dev/null
+          clamdscan --stream --no-summary /dev/null
       - run: npm install --global pnpm@10.34.10
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium

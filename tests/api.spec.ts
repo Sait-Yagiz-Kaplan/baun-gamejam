@@ -292,7 +292,7 @@ test("23 Dosya türü ve özel dosya erişimi", async () => {
     headers: { ...headers, "content-type": "image/png" },
     data: (await import("node:fs")).readFileSync("public/scene0.png"),
   });
-  expect(clean.status()).toBe(process.platform === "win32" ? 200 : 422);
+  expect(clean.status()).toBe(200);
   const { rows } = await db.query(
     "insert into files(e,uid,mime,data) values($1,$2,'application/pdf',$3) returning id",
     [j, uid, Buffer.from("PDF")],
