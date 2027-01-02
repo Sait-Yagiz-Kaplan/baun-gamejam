@@ -11,6 +11,7 @@ import {
 } from "@aws-sdk/client-s3";
 import sharp from "sharp";
 import PDFDocument from "pdfkit";
+import QRCode from "qrcode";
 import { NextRequest } from "next/server";
 import { env, Q, check, id, json, Problem } from "./core";
 const s3 = env.BUCKET
@@ -122,7 +123,7 @@ export async function upload(q: Q, u: Record<string, string>, r: NextRequest) {
 }
 export async function download(q: Q, u: Record<string, string>, key: string) {
   const [f] = await q(
-    `select f.* from files f where id=$1 and (uid=$2 or $3 or exists(select from roles where e=f.e and uid=$2 and role='Organizatör') or exists(select from teams t join events v on v.id=t.e where t.logo=f.id and v.status<>'Taslak') or exists(select from games g join events v on v.id=g.e where asset=f.id and ((public and v.status<>'Taslak') or (final and exists(select from roles where e=g.e and uid=$2 and role='Jüri')) or exists(select from applications where e=g.e and uid=$2 and team=g.team))) or exists(select from entries x where x.e=f.e and x.kind='post' and not hidden and x.body->>'file'=f.id::text and x.uid=f.uid and exists(select from events where id=f.e and status<>'Taslak') and (x.body->>'visibility'='Herkes' or exists(select from applications where e=x.e and uid=$2 and state='Katılıyor'))))`,
+    `select f.* from files f where id=$1 and (uid=$2 or $3 or exists(select from roles where e=f.e and uid=$2 and role='Organizatör') or exists(select from teams t join events v on v.id=t.e where t.logo=f.id and v.status<>'Taslak') or exists(select from entries x where x.e=f.e and x.kind='material' and not hidden and x.body->>'file'=f.id::text and (exists(select from applications where e=x.e and uid=$2 and state='Katılıyor') or exists(select from roles where e=x.e and uid=$2 and role in ('Eğitmen','Yardımcı','Organizatör')))) or exists(select from games g join events v on v.id=g.e where asset=f.id and ((public and v.status<>'Taslak') or (final and exists(select from roles where e=g.e and uid=$2 and role='Jüri')) or exists(select from applications where e=g.e and uid=$2 and team=g.team))) or exists(select from entries x where x.e=f.e and x.kind='post' and not hidden and x.body->>'file'=f.id::text and x.uid=f.uid and exists(select from events where id=f.e and status<>'Taslak') and (x.body->>'visibility'='Herkes' or exists(select from applications where e=x.e and uid=$2 and state='Katılıyor'))))`,
     key,
     u.id || null,
     !!u.admin,
@@ -143,7 +144,15 @@ export async function download(q: Q, u: Record<string, string>, key: string) {
     },
   });
 }
-export async function document(title: string, lines: string[]) {
+export async function document(
+  title: string,
+  lines: string[],
+  options: { accent?: string; verifyUrl?: string } = {},
+) {
+  const accent =
+    options.accent && /^#[0-9a-f]{6}$/i.test(options.accent)
+      ? options.accent
+      : "#427359";
   const pdf = new PDFDocument({
     size: "A4",
     layout: "landscape",
@@ -171,13 +180,28 @@ export async function document(title: string, lines: string[]) {
   pdf
     .rect(30, 30, 782, 535)
     .lineWidth(4)
-    .stroke("#427359")
+    .stroke(accent)
     .fillColor("#183929")
     .fontSize(34)
     .text(title, { align: "center" })
     .moveDown();
   for (const line of lines)
     pdf.fontSize(18).text(line, { align: "center" }).moveDown();
+  if (options.verifyUrl) {
+    try {
+      const qrBuf = await QRCode.toBuffer(options.verifyUrl, {
+        width: 110,
+        margin: 1,
+      });
+      pdf.image(qrBuf, 680, 440, { width: 100, height: 100 });
+      pdf
+        .fontSize(9)
+        .fillColor("#555555")
+        .text("Doğrulama QR", 680, 542, { width: 100, align: "center" });
+    } catch {
+      // Fallback to text verification ID already printed in lines
+    }
+  }
   pdf.end();
   return done;
 }

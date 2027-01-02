@@ -102,7 +102,7 @@ export async function run(
     await q("begin");
     check(demo || env.DEMO !== "1", "Demo yalnızca yerelde çalışır.", 403);
     const [u] = await q(
-      "select u.id,u.name,u.email,u.bio,u.admin from users u join tickets t on t.uid=u.id where hash=$1 and kind='session' and expires>now() and active and not disabled",
+      "select u.id,u.name,u.email,u.bio,u.admin,u.must_change_password from users u join tickets t on t.uid=u.id where hash=$1 and kind='session' and expires>now() and active and not disabled",
       hash,
     );
     const result = await handler(q, u || {}, hash);
@@ -186,7 +186,11 @@ export async function account(
         "Mevcut parola hatalı.",
         401,
       );
-      await q("update users set pass=$1 where id=$2", await password(nextPass), uid);
+      await q(
+        "update users set pass=$1,must_change_password=false where id=$2",
+        await password(nextPass),
+        uid,
+      );
       await q("delete from tickets where uid=$1 and kind='session'", uid);
       const rotated = token();
       await q(
@@ -236,24 +240,29 @@ export async function account(
     return out;
   }
   const secret = token();
-  if (a === "activate" || a === "reset") {
+  if (a === "activate" || a === "reset" || a === "redeemAdmission") {
+    const ticketKind = a === "redeemAdmission" ? "admit" : a;
     const [t] = await q(
       "delete from tickets where hash=$1 and kind=$2 and expires>now() returning uid",
       digest(str(b.token)),
-      a,
+      ticketKind,
     );
     check(t, "Bağlantı geçersiz veya süresi dolmuş.", 400);
-    if (a === "reset") {
+    if (a === "reset" || a === "redeemAdmission") {
       await q(
-        "update users set pass=$1 where id=$2",
+        "update users set pass=$1,active=true,must_change_password=false where id=$2",
         await password(z.string().min(12).max(128).parse(b.password)),
         t.uid,
       );
       await q(
-        "delete from tickets where uid=$1 and kind in ('session','reset')",
+        "delete from tickets where uid=$1 and kind in ('session','reset','admit')",
         t.uid,
       );
-      await writeAudit(t.uid, "password_reset", { target: t.uid });
+      await writeAudit(
+        t.uid,
+        a === "redeemAdmission" ? "redeem_admission" : "password_reset",
+        { target: t.uid },
+      );
     } else {
       await q("update users set active=true where id=$1", t.uid);
       await writeAudit(t.uid, "activate", { target: t.uid });

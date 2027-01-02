@@ -82,7 +82,36 @@ type State = {
   games: Row[];
   rates: Row[];
   payments: Row[];
+  feeSummary?: Array<{
+    uid: string;
+    name: string;
+    total_minutes: number;
+    total_amount: string;
+    paid_amount: string;
+  }>;
+  mailQueue?: Array<{
+    id: string;
+    email: string;
+    due: string;
+    sent: boolean;
+    tries: number;
+    retry: string;
+    last_error: string;
+  }>;
   attendance: Row[];
+  attendanceHistory?: Array<{
+    action: string;
+    at: string;
+    details: Record<string, unknown>;
+  }>;
+  attendanceReport?: Array<{
+    uid: string;
+    name: string;
+    attended: number;
+    total: number;
+    rate: number;
+    meetsThreshold: boolean;
+  }>;
   roles: Row[];
   entries: Row[];
   missingCreative?: Array<{ uid: string; name: string; team: string | null }>;
@@ -175,6 +204,10 @@ const fields: Dict = {
   minutes: "Süre (dk)",
   at: "Tarih ve saat",
   material: "Materyal",
+  materialType: "Materyal türü",
+  location: "Ders konumu",
+  paymentNote: "Ödeme açıklaması",
+  awardTitle: "Ödül başlığı",
   rate: "Saatlik ücret (₺)",
   note: "Düzeltme gerekçesi",
   id: "Belge numarası",
@@ -275,7 +308,7 @@ export default function Page() {
     const p = new URLSearchParams(location.search),
       [mode, key] = location.hash.slice(1).split("=");
     const target =
-      key && ["activate", "reset", "scan"].includes(mode)
+      key && ["activate", "reset", "admit", "scan"].includes(mode)
         ? mode
         : p.get("tab") || "Ana sayfa";
     const load = () =>
@@ -574,7 +607,7 @@ export default function Page() {
         code(result);
         return;
       }
-      if (["activate", "reset", "scan"].includes(a)) {
+      if (["activate", "reset", "redeemAdmission", "scan"].includes(a)) {
         navigate(a === "scan" ? "Program" : "Giriş");
         return;
       }
@@ -987,6 +1020,15 @@ export default function Page() {
       return form("activate", "Hesabımı etkinleştir", [], { token: secret });
     if (tab === "reset")
       return form("reset", "Parolayı yenile", ["password"], { token: secret });
+    if (tab === "admit")
+      return (
+        <div className="auth">
+          <h2>Kabul hesabını etkinleştir ve parola belirle</h2>
+          {form("redeemAdmission", "Parolayı belirle ve etkinleştir", ["password"], {
+            token: secret,
+          })}
+        </div>
+      );
     if (tab === "Sertifika")
       return (
         <div className="auth">
@@ -1054,11 +1096,24 @@ export default function Page() {
                 "title",
                 "at",
                 "minutes",
+                "location?",
+                "description?",
                 ["teacher", teacher("Eğitmen")],
                 ["helper?", teacher("Yardımcı")],
                 "material?",
               ]),
             )}
+          {org && !!d.attendanceReport?.length && (
+            <article>
+              <h3>Devam durumu ve eşik takibi (%{cfg.threshold})</h3>
+              {d.attendanceReport.map((ar) => (
+                <div className="line" key={ar.uid}>
+                  {ar.name} · {ar.attended}/{ar.total} (%{ar.rate}) ·{" "}
+                  <strong>{ar.meetsThreshold ? "Uygun" : "Eşik altında"}</strong>
+                </div>
+              ))}
+            </article>
+          )}
           {qr && (
             <div className="box">
               <Image
@@ -1077,14 +1132,33 @@ export default function Page() {
                 {dt(l.at, true)} · {l.minutes} dk
               </p>
               <h3>{l.title}</h3>
+              {(l.location || l.description) && (
+                <p>
+                  {[l.location, l.description].filter(Boolean).join(" · ")}
+                </p>
+              )}
               <p>
-                {[l.teacher_name, l.helper_name].filter(Boolean).join(" · ") ||
-                  d.roles
-                    .filter((x) => [l.teacher, l.helper].includes(x.uid))
-                    .map((x) => x.name)
-                    .join(" · ")}
+                {Array.isArray(l.staff_list) && l.staff_list.length
+                  ? (
+                      l.staff_list as Array<{ name: string; role: string }>
+                    )
+                      .map((s) => `${s.name} (${s.role})`)
+                      .join(" · ")
+                  : [l.teacher_name, l.helper_name].filter(Boolean).join(" · ")}
               </p>
               {l.material && <a href={l.material}>Materyali aç</a>}
+              {entries
+                .filter((x) => x.kind === "material" && x.body.lesson === l.id)
+                .map((m) => (
+                  <p key={m.id}>
+                    [{m.body.materialType}] {m.body.title}{" "}
+                    {m.body.url && <a href={m.body.url}>Bağlantı</a>}{" "}
+                    {m.body.file && (
+                      <a href={"/api/file?id=" + m.body.file}>Dosya</a>
+                    )}{" "}
+                    {m.body.text}
+                  </p>
+                ))}
               {member && (
                 <p>
                   Yoklama ·{" "}
@@ -1115,6 +1189,40 @@ export default function Page() {
                         </p>
                       ))}
                     {form("answer", "Yanıt yaz", ["text"], { lesson: l.id })}
+                    {form(
+                      "material",
+                      "Materyal paylaş",
+                      [
+                        "title",
+                        [
+                          "materialType",
+                          [
+                            "Not",
+                            "Sunum",
+                            "PDF",
+                            "Kaynak Kodu",
+                            "Video",
+                            "Bağlantı",
+                          ],
+                        ],
+                        "material?",
+                        "text?",
+                      ],
+                      { lesson: l.id },
+                    )}
+                    {org &&
+                      form(
+                        "assignLessonStaff",
+                        "Ek eğitmen/yardımcı ata",
+                        [
+                          [
+                            "uid",
+                            [...teacher("Eğitmen"), ...teacher("Yardımcı")],
+                          ],
+                          ["role", ["Eğitmen", "Yardımcı"]],
+                        ],
+                        { lesson: l.id },
+                      )}
                     {org &&
                       form("reschedule", "Tarihi değiştir", ["at"], {
                         lesson: l.id,
@@ -1405,7 +1513,10 @@ export default function Page() {
               {me.state === "Davet" && (
                 <>
                   <p>{dt(me.deadline, true)} tarihine kadar yanıtla.</p>
-                  {form("accept", "Katılımı onayla")}
+                  <div className="row">
+                    {form("accept", "Katılımı onayla")}
+                    {form("decline", "Daveti reddet", ["reason?"])}
+                  </div>
                 </>
               )}
               {member && (
@@ -1455,6 +1566,21 @@ export default function Page() {
               <small>{dt(x.due, true)}</small>
             </div>
           ))}
+          {org && !!d.mailQueue?.length && (
+            <article>
+              <h3>E-posta gönderim durumu</h3>
+              {d.mailQueue.map((m) => (
+                <div className="line" key={m.id}>
+                  <span>
+                    {m.email} · {m.sent ? "Gönderildi" : "Bekliyor"} (deneme:{" "}
+                    {m.tries}) {m.last_error ? "· Hata: " + m.last_error : ""}
+                  </span>
+                  {!m.sent &&
+                    form("retryMail", "Tekrar dene", [], { id: m.id })}
+                </div>
+              ))}
+            </article>
+          )}
         </>
       );
     if (tab === "Takım")
@@ -1653,11 +1779,42 @@ export default function Page() {
     if (tab === "Belgeler")
       return (
         <>
-          {org && active && form("issue", "Sertifika oluştur", [sel])}
+          {org && active && (
+            <div className="row">
+              {form("issueEligible", "Koşulu sağlayan tüm belgeleri otomatik oluştur")}
+            </div>
+          )}
+          {org &&
+            active &&
+            section(
+              "Tekil belge oluştur",
+              form(
+                "issue",
+                "Sertifika oluştur",
+                [
+                  [
+                    "uid",
+                    Array.from(
+                      new Set([
+                        ...personOpts,
+                        ...d.roles
+                          .filter((r) => r.uid)
+                          .map((r) => r.uid + "|" + r.name + " (" + r.role + ")"),
+                      ]),
+                    ),
+                  ],
+                  ["role", ["Katılımcı", "Eğitmen", "Yardımcı", "Jüri", "Ödül"]],
+                  "awardTitle?",
+                ],
+                {},
+                { role: "Katılımcı" },
+              ),
+            )}
           {!d.certs.length && <p>Henüz belge yok.</p>}
           {d.certs.map((x) => (
             <article key={x.id}>
-              {x.details.name}
+              {x.details.name} · {x.details.role || "Katılımcı"} ·{" "}
+              {x.details.event || x.event_title}
               <p>{x.id}</p>
               {x.revoked ? (
                 "İptal edildi"
@@ -1674,12 +1831,47 @@ export default function Page() {
     if (tab === "Hakedişler" && staff)
       return (
         <>
-          <h3>Toplam {money(fee)}</h3>
+          <h3>Toplam eğitim maliyeti {money(fee)}</h3>
+          {!!d.feeSummary?.length && (
+            <article>
+              <h3>Kişi bazında toplam süre ve hakediş</h3>
+              {d.feeSummary.map((fs) => (
+                <div className="line" key={fs.uid}>
+                  {fs.name} · {fs.total_minutes} dk · Toplam{" "}
+                  {money(Number(fs.total_amount))} · Ödenen{" "}
+                  {money(Number(fs.paid_amount))}
+                </div>
+              ))}
+            </article>
+          )}
+          {!org &&
+            active &&
+            d.lessons.map((l) => (
+              <article key={l.id}>
+                {l.title} · Planlanan {l.minutes} dk
+                {form(
+                  "declareDuration",
+                  "Gerçekleşen süreyi beyan et",
+                  ["minutes", "note?"],
+                  { lesson: l.id },
+                  { minutes: l.minutes },
+                )}
+              </article>
+            ))}
           {org &&
             active &&
             d.lessons.map((l) => (
               <article key={l.id}>
                 {l.title} · {l.minutes} dk
+                {entries
+                  .filter(
+                    (x) => x.kind === "duration_claim" && x.body.lesson === l.id,
+                  )
+                  .map((c) => (
+                    <p key={c.id}>
+                      Süre beyanı: {c.name} · {c.body.minutes} dk {c.body.note}
+                    </p>
+                  ))}
                 {d.rates
                   .filter((p) => p.lesson === l.id)
                   .map((p) => (
@@ -1694,7 +1886,14 @@ export default function Page() {
                     [
                       "uid",
                       d.roles
-                        .filter((p) => [l.teacher, l.helper].includes(p.uid))
+                        .filter(
+                          (p) =>
+                            [l.teacher, l.helper].includes(p.uid) ||
+                            (Array.isArray(l.staff_list) &&
+                              (l.staff_list as Array<{ uid?: string }>).some(
+                                (s) => s.uid === p.uid,
+                              )),
+                        )
                         .map((p) => p.uid + "|" + p.name),
                     ],
                     "rate",
@@ -1708,7 +1907,14 @@ export default function Page() {
                     [
                       "uid",
                       d.roles
-                        .filter((p) => [l.teacher, l.helper].includes(p.uid))
+                        .filter(
+                          (p) =>
+                            [l.teacher, l.helper].includes(p.uid) ||
+                            (Array.isArray(l.staff_list) &&
+                              (l.staff_list as Array<{ uid?: string }>).some(
+                                (s) => s.uid === p.uid,
+                              )),
+                        )
                         .map((p) => p.uid + "|" + p.name),
                     ],
                     "minutes",
@@ -1729,13 +1935,18 @@ export default function Page() {
             ))}
           {d.payments.map((p) => (
             <div className="line" key={p.id}>
-              {p.name} · {p.minutes} dk × {p.rate} ₺/sa · {money(+p.amount)}{" "}
-              {p.note}{" "}
+              {p.name} · {p.minutes} dk × {p.rate} ₺/sa · {money(+p.amount)} ·{" "}
+              Durum: {p.status || (p.paid ? "Ödendi" : "Onaylandı")}{" "}
+              {p.note ? "· Düzeltme: " + p.note : ""}{" "}
+              {p.paid_at ? "· Ödeme tarihi: " + dt(p.paid_at, true) : ""}{" "}
+              {p.payment_note ? "· " + p.payment_note : ""}{" "}
               {p.paid
                 ? "Ödendi"
                 : org && active
-                  ? form("paid", "Ödendi işaretle", [], { id: p.id })
-                  : "Bekliyor"}
+                  ? form("paid", "Ödendi işaretle", ["paymentNote?"], {
+                      id: p.id,
+                    })
+                  : "Onaylandı (ödeme bekliyor)"}
             </div>
           ))}
         </>

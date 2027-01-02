@@ -109,3 +109,32 @@ Running 50 tests using 1 worker
   50 passed (32.5s)
 ```
 - **Çözülemeyenler:** Grup 3 kapsamındaki tüm maddeler tamamlandı ve doğrulandı.
+
+## Grup 4 — Kabul, Eğitim, Yoklama, Hakediş ve Belgeler
+
+- **Kapsanan madde ID'leri:** `R006` (`01.f`), `R024` (`03.j`), `R033`–`R055` (`05.a`–`08.d`), `R075`–`R077` (`14.a`–`14.c`), `R085`–`R088` (`16.a`–`16.d`), `R104` (`20.b`); Kabul: `ACC-04`, `ACC-05`, `ACC-08`, `ACC-09`, `ACC-16`, `ACC-17`, `ACC-18`, `ACC-22`
+- **Yapılan değişiklikler:**
+  - `db/006.sql`: `users.must_change_password`, `messages.last_error`/`reminder_key`, `lessons.location`/`description`, `lesson_staff` çoklu eğitmen/yardımcı tablosu, `payments.status`/`paid_at`/`payment_note`, `freeze()` tetikleyicisinde generated `amount` sütunu düzeltmesi, rol bazlı çoklu sertifika unique indeksi.
+  - `scripts/mailer.mjs`, `scripts/worker.mjs`, `scripts/tasks.mjs`: Test edilebilir `processNextMail` SMTP işleyici, 6 saat teslim ve 24 saat jüri hatırlatmaları.
+  - `lib/core.ts` & `lib/actions.ts` & `lib/read.ts` & `lib/files.ts`: `admitAccount` + tek kullanımlık `redeemAdmission` (`ACC-05`), `decline` ile otomatik yedek terfi, `retryMail` ve `mailQueue` (`ACC-04`), çoklu eğitmen/yardımcı (`assignLessonStaff`), çoklu ders materyalleri (`material`), eğitmen gerçekleşen süre beyanı (`declareDuration`), süre düzeltmesinin tam audit kaydı (`ACC-17`), ödeme tarihi/açıklaması/durumları (`ACC-16`), `attendanceReport`/`attendanceHistory`, tüm 5 belge rolü + `issueEligible` + gömülü QR doğrulamalı PDF (`ACC-22`).
+  - `app/page.tsx`, `app/api/[action]/route.ts`, `app/api/openapi/route.ts`, `tests/group4-compliance.spec.ts`.
+- **Kontrol/Lint/Build:** `tsc --noEmit`: exit 0; `eslint app lib`: exit 0; `next build`: exit 0.
+- **Test çıktısı (`node scripts/test.mjs`):**
+```text
+İzole şema test_2adb8cf41cc5dd5d
+Veritabanı hazır
+Running 54 tests using 1 worker
+  ok  1..24 tests\api.spec.ts (24/24 passed)
+  ok 25..30 tests\browser.spec.ts (6/6 passed; 40 seri istek p50 / p95 (ms) 8.59 12.45)
+  ok 31..32 tests\flows.spec.ts (2/2 passed)
+  ok 33..36 tests\group1-compliance.spec.ts (4/4 passed)
+  ok 37..38 tests\group2-compliance.spec.ts (2/2 passed)
+  ok 39..42 tests\group3-compliance.spec.ts (4/4 passed)
+  ok 43 tests\group4-compliance.spec.ts › G4-01 ACC-04 Yerel loopback SMTP hatasında kabul korunur ve tekrar deneme ile gönderilir (823ms)
+  ok 44 tests\group4-compliance.spec.ts › G4-02 ACC-05 Kabul otomatik hesap/tek kullanımlık kimlik bağlantısı ve daveti reddedince yedek daveti (1.3s)
+  ok 45 tests\group4-compliance.spec.ts › G4-03 Çoklu eğitmen/yardımcı atama, ders materyalleri, tekil değerlendirme ve hakediş (ACC-16, ACC-17, ACC-18) (1.6s)
+  ok 46 tests\group4-compliance.spec.ts › G4-04 Çoklu rol sertifikaları, otomatik belge üretimi (issueEligible), QR PDF, iptal (ACC-22) ve hatırlatmalar (1.1s)
+  ok 47..54 tests\unit.spec.ts (8/8 passed)
+  54 passed (34.3s)
+```
+- **Çözülemeyenler:** Grup 4 kapsamındaki tüm maddeler ve 8 kabul kriteri gerçek PostgreSQL ve yerel loopback SMTP sink ile doğrulandı.

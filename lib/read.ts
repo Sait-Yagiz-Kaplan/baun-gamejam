@@ -158,11 +158,12 @@ export async function read(
           e,
         );
   const lessons = await q(
-    `select l.id,l.title,l.at,l.minutes,
+    `select l.id,l.title,l.at,l.minutes,l.location,l.description,
      case when $2 then l.teacher end teacher,
      case when $2 then l.helper end helper,
      t.name teacher_name,
      h.name helper_name,
+     coalesce((select json_agg(json_build_object('uid',case when $3 then ls.uid else null end,'name',su.name,'role',ls.role) order by ls.role,su.name) from lesson_staff ls join users su on su.id=ls.uid where ls.lesson=l.id), '[]'::json) staff_list,
      case when $2 then l.material end material
      from lessons l
      join users t on t.id=l.teacher
@@ -170,6 +171,7 @@ export async function read(
      where l.e=$1 order by l.at`,
     e,
     member || staff,
+    org || staff,
   );
   const effectiveRoles = !uid
     ? ["Ziyaretçi"]
@@ -180,11 +182,47 @@ export async function read(
       ];
   if (uid && !effectiveRoles.length) effectiveRoles.push("Başvuru sahibi");
   const attendance = await q(
-    "select a.* from attendance a join lessons l on l.id=a.lesson where a.e=$1 and ($2 or a.uid=$3 or (l.teacher=$3 and exists(select 1 from roles where e=a.e and uid=$3 and role='Eğitmen')) or (l.helper=$3 and exists(select 1 from roles where e=a.e and uid=$3 and role='Yardımcı')))",
+    "select a.* from attendance a join lessons l on l.id=a.lesson where a.e=$1 and ($2 or a.uid=$3 or (l.teacher=$3 and exists(select 1 from roles where e=a.e and uid=$3 and role='Eğitmen')) or (l.helper=$3 and exists(select 1 from roles where e=a.e and uid=$3 and role='Yardımcı')) or exists(select 1 from lesson_staff ls where ls.lesson=l.id and ls.uid=$3))",
     e,
     org,
     uid,
   );
+  const attendanceHistory = uid
+    ? await q(
+        "select action,at,details from audit where e=$1 and action in ('attend','scan') and ($2 or uid=$3 or details->>'target'=$3::text) order by at desc limit 50",
+        e,
+        org,
+        uid,
+      )
+    : [];
+  const pastLessonCount = lessons.filter(
+    (l) => new Date(l.at).getTime() <= Date.now(),
+  ).length;
+  const thresholdVal = Number(ev.config?.threshold ?? 70);
+  const attendanceReport = org
+    ? people.map((p) => {
+        const attended = attendance.filter(
+          (a) =>
+            a.uid === p.uid &&
+            a.state !== "Yok" &&
+            lessons.some(
+              (l) =>
+                l.id === a.lesson && new Date(l.at).getTime() <= Date.now(),
+            ),
+        ).length;
+        const rate = pastLessonCount
+          ? Math.round((100 * attended) / pastLessonCount)
+          : 100;
+        return {
+          uid: p.uid,
+          name: p.name,
+          attended,
+          total: pastLessonCount,
+          rate,
+          meetsThreshold: rate >= thresholdVal,
+        };
+      })
+    : [];
   const rates = await q(
     "select r.*,name from rates r join users on users.id=r.uid where e=$1 and ($2 or uid=$3)",
     e,
@@ -192,11 +230,23 @@ export async function read(
     uid,
   );
   const payments = await q(
-    "select p.*,name from payments p join users on users.id=p.uid where e=$1 and ($2 or uid=$3)",
+    "select p.*,name from payments p join users on users.id=p.uid where e=$1 and ($2 or uid=$3) order by p.id",
     e,
     org,
     uid,
   );
+  const feeSummary = await q(
+    "select p.uid,u.name,sum(p.minutes)::int total_minutes,sum(p.amount)::numeric(12,2) total_amount,sum(case when p.paid then p.amount else 0 end)::numeric(12,2) paid_amount from payments p join users u on u.id=p.uid where p.e=$1 and ($2 or p.uid=$3) group by p.uid,u.name order by u.name",
+    e,
+    org,
+    uid,
+  );
+  const mailQueue = org
+    ? await q(
+        "select m.id,u.email,m.due,m.sent,m.tries,m.retry,m.last_error,m.private from messages m join users u on u.id=m.uid where m.e=$1 order by m.due desc limit 50",
+        e,
+      )
+    : [];
   const teams =
     org || member || staff || ev.config?.publicTeams !== false
       ? await q(
@@ -222,7 +272,7 @@ export async function read(
     judge,
   );
   const entries = await q(
-    `select x.*,name from entries x join users on users.id=x.uid where x.e=$1 and ($2 or (not x.hidden and (x.kind='sponsor' or (x.kind='award' and $7) or (x.kind in ('post','like','comment') and (x.body->>'visibility'='Herkes' or $3)) or (x.kind in ('question','answer') and ($3 or $4)) or ((x.kind in ('task','log','mentor','support') and team=$5 or x.kind in ('mentor','support') and $8)) or (x.kind='creative' and (x.uid=$6 or ($5::uuid is not null and exists(select 1 from applications ca where ca.e=x.e and ca.uid=x.uid and ca.team=$5 and ca.state='Katılıyor')))) or (x.kind in ('excuse','rating','report') and uid=$6)))) order by created desc`,
+    `select x.*,name from entries x join users on users.id=x.uid where x.e=$1 and ($2 or (not x.hidden and (x.kind='sponsor' or (x.kind='award' and $7) or (x.kind in ('post','like','comment') and (x.body->>'visibility'='Herkes' or $3)) or (x.kind in ('question','answer','material') and ($3 or $4)) or (x.kind='duration_claim' and x.uid=$6) or ((x.kind in ('task','log','mentor','support') and team=$5 or x.kind in ('mentor','support') and $8)) or (x.kind='creative' and (x.uid=$6 or ($5::uuid is not null and exists(select 1 from applications ca where ca.e=x.e and ca.uid=x.uid and ca.team=$5 and ca.state='Katılıyor')))) or (x.kind in ('excuse','rating','report') and uid=$6)))) order by created desc`,
     e,
     org,
     member,
@@ -242,7 +292,7 @@ export async function read(
     for (const row of entries)
       if (row.kind === "sponsor") row.body = { text: row.body.text };
   const certs = await q(
-    "select * from certificates where e=$1 and ($2 or uid=$3)",
+    "select c.*,ev.title event_title from certificates c join events ev on ev.id=c.e where ($2 and c.e=$1) or c.uid=$3 order by c.issued desc",
     e,
     org,
     uid,
@@ -273,8 +323,12 @@ export async function read(
     roles,
     lessons,
     attendance,
+    attendanceHistory,
+    attendanceReport,
     rates,
     payments,
+    feeSummary,
+    mailQueue,
     teams,
     games,
     entries,

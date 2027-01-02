@@ -11,6 +11,7 @@ import {
   Problem,
   demo,
   env,
+  origin,
 } from "./core";
 import {
   weighted,
@@ -19,6 +20,7 @@ import {
   parseCreativeDefs,
   digest,
   token,
+  password,
   isBaunEmail,
   isValidStudentNumber,
   isValidPhone,
@@ -41,6 +43,11 @@ export async function mutate(
 ) {
   const uid = u.id;
   check(uid);
+  check(
+    !u.must_change_password,
+    "Devam etmeden önce geçici parolanızı değiştirin.",
+    403,
+  );
   const ok = json({ ok: true });
   if (a === "seen") {
     await q(
@@ -195,6 +202,20 @@ export async function mutate(
     );
   const lesson = async () =>
     one("select * from lessons where e=$1 and id=$2", e, id(b.lesson));
+  const isLessonStaff = async (
+    l: { id: string; teacher: string; helper?: string | null },
+    personId: string,
+  ) => {
+    if (l.teacher === personId || l.helper === personId) return true;
+    return !!(
+      await q(
+        "select 1 from lesson_staff where e=$1 and lesson=$2 and uid=$3",
+        e,
+        l.id,
+        personId,
+      )
+    ).length;
+  };
   const marks = (rubric: string) => {
     const values = b.marks?.split(",").map((v) => num(str(v), 100, 0)) || [];
     const score = weighted(criteria(rubric), values);
@@ -587,13 +608,14 @@ export async function mutate(
       check(
         org && uid !== b.uid && ["Davet", "Yedek", "Ret"].includes(b.state),
       );
+      const hrs = num(b.hours || "48", 720);
       await one(
         "update applications set state=$3,reason=$4,deadline=case when $3='Davet' then now()+$5*interval '1 hour' end where e=$1 and uid=$2 and state<>'Katılıyor' and (verified or $3<>'Davet') returning uid",
         e,
         id(b.uid),
         b.state,
         str(b.reason),
-        num(b.hours || "48", 720),
+        hrs,
       );
       await notify(
         b.uid,
@@ -601,10 +623,89 @@ export async function mutate(
           " · " +
           b.reason +
           (b.state === "Davet"
-            ? " • " + (b.hours || 48) + " saat içinde onaylayın."
+            ? " • " + hrs + " saat içinde onaylayın."
             : ""),
       );
+      if (b.state === "Davet") {
+        const admitSecret = token();
+        await q(
+          "insert into tickets values($1,$2,'admit',now()+$3*interval '1 hour')",
+          digest(admitSecret),
+          b.uid,
+          hrs,
+        );
+        await q(
+          "insert into messages(e,uid,body,private) values($1,$2,$3,true)",
+          e,
+          b.uid,
+          ev.title +
+            " · Kabul tek kullanımlık kimlik bağlantısı\n" +
+            origin +
+            "/#admit=" +
+            admitSecret,
+        );
+      }
       detail.state = b.state;
+      detail.reason = b.reason;
+      break;
+    }
+    case "admitAccount": {
+      check(org);
+      const targetEmail = str(b.email, 254).toLowerCase();
+      check(
+        isBaunEmail(targetEmail, demo, env.BAUN_EMAIL_DOMAINS),
+        "Yalnızca BAÜN e-posta adresi için kabul hesabı açılabilir.",
+        400,
+      );
+      const targetName = str(b.name, 80);
+      const hrs = num(b.hours || "48", 720);
+      const tempPass = token().slice(0, 16);
+      const existing = await q("select id from users where email=$1", targetEmail);
+      const targetUid = existing.length
+        ? existing[0].id
+        : (
+            await one(
+              "insert into users(email,name,pass,active,must_change_password) values($1,$2,$3,false,true) returning id",
+              targetEmail,
+              targetName,
+              await password(tempPass),
+            )
+          ).id;
+      const admitSecret = token();
+      await q(
+        "insert into tickets values($1,$2,'admit',now()+$3*interval '1 hour')",
+        digest(admitSecret),
+        targetUid,
+        hrs,
+      );
+      await q(
+        "insert into applications(e,uid,info,verified,verification_status,verification_method,state,reason,deadline) values($1,$2,$3,true,'Doğrulandı','manual_evidence','Davet',$4,now()+$5*interval '1 hour') on conflict(e,uid) do update set state='Davet',verified=true,reason=excluded.reason,deadline=excluded.deadline",
+        e,
+        targetUid,
+        {
+          fullName: targetName,
+          email: targetEmail,
+          category: b.category === "Tasarımcı" ? "Tasarımcı" : "Programcı",
+          grade: b.grade || "2",
+          baunEmail: true,
+          academic: true,
+          obsIntegration: false,
+        },
+        str(b.reason || "Kabul edildi"),
+        hrs,
+      );
+      await q(
+        "insert into messages(e,uid,body,private) values($1,$2,$3,true)",
+        e,
+        targetUid,
+        ev.title +
+          " · Kabul edildiniz! Hesabınızı etkinleştirmek ve parolanızı belirlemek için tek kullanımlık bağlantı:\n" +
+          origin +
+          "/#admit=" +
+          admitSecret,
+      );
+      detail.target = targetUid;
+      detail.createdAccount = !existing.length;
       break;
     }
     case "accept":
@@ -614,7 +715,45 @@ export async function mutate(
         uid,
       );
       break;
+    case "decline": {
+      const reason = b.reason ? str(b.reason, 300) : "Katılımcı daveti reddetti";
+      await one(
+        "update applications set state='Ret',reason=$3,deadline=null where e=$1 and uid=$2 and state='Davet' returning uid",
+        e,
+        uid,
+        reason,
+      );
+      const [promoted] = await q(
+        `update applications set state='Davet',deadline=now()+interval '48 hours' where e=$1 and uid=(
+          select a.uid from applications a join users u on a.uid=u.id
+          where a.e=$1 and a.state='Yedek' and a.verified and not u.disabled and u.active
+          order by (select avg(score) from reviews r where r.e=a.e and r.applicant=a.uid) desc nulls last,a.created,a.uid limit 1
+        ) returning uid`,
+        e,
+      );
+      if (promoted) {
+        await notify(
+          promoted.uid,
+          "Yedek daveti · Katılımınızı 48 saat içinde onaylayın.",
+        );
+      }
+      detail.reason = reason;
+      detail.promoted = promoted?.uid || null;
+      break;
+    }
+    case "retryMail": {
+      check(org);
+      const msgId = id(b.id);
+      await one(
+        "update messages set retry=now(),tries=0,last_error='' where id=$1 and e=$2 and not sent returning id",
+        msgId,
+        e,
+      );
+      detail.target = msgId;
+      break;
+    }
     case "lesson":
+    case "assignLessonStaff":
     case "reschedule": {
       check(org);
       if (a === "reschedule") {
@@ -625,6 +764,42 @@ export async function mutate(
           stamp(b.at),
           b.lesson,
         );
+      } else if (a === "assignLessonStaff") {
+        const l = await lesson();
+        const staffUid = id(b.uid);
+        const staffRole = str(b.role, 30);
+        check(["Eğitmen", "Yardımcı"].includes(staffRole), "Geçersiz rol.", 400);
+        await one(
+          "select 1 from roles where e=$1 and uid=$2 and role=$3",
+          e,
+          staffUid,
+          staffRole,
+        );
+        if (b.remove === "1" || b.remove === "true") {
+          check(
+            !(staffRole === "Eğitmen" && l.teacher === staffUid),
+            "Ana eğitmen kaldırılamaz.",
+            409,
+          );
+          await q(
+            "delete from lesson_staff where e=$1 and lesson=$2 and uid=$3 and role=$4",
+            e,
+            l.id,
+            staffUid,
+            staffRole,
+          );
+        } else {
+          await q(
+            "insert into lesson_staff(e,lesson,uid,role) values($1,$2,$3,$4) on conflict do nothing",
+            e,
+            l.id,
+            staffUid,
+            staffRole,
+          );
+        }
+        detail.lesson = l.id;
+        detail.role = staffRole;
+        break;
       } else {
         const valid = async (person: string, role: string) =>
           one(
@@ -633,20 +808,113 @@ export async function mutate(
             id(person),
             role,
           );
-        await valid(b.teacher, "Eğitmen");
-        if (b.helper) await valid(b.helper, "Yardımcı");
-        await q(
-          "insert into lessons(e,title,at,minutes,teacher,helper,material) values($1,$2,$3,$4,$5,$6,$7)",
+        const teacherIds = Array.from(
+          new Set(
+            [b.teacher, ...(b.teachers ? b.teachers.split(",") : [])]
+              .map((x) => x?.trim())
+              .filter(Boolean),
+          ),
+        );
+        check(teacherIds.length > 0, "En az bir eğitmen seçin.", 400);
+        for (const tId of teacherIds) await valid(tId, "Eğitmen");
+        const helperIds = Array.from(
+          new Set(
+            [b.helper, ...(b.helpers ? b.helpers.split(",") : [])]
+              .map((x) => x?.trim())
+              .filter(Boolean),
+          ),
+        );
+        for (const hId of helperIds) await valid(hId, "Yardımcı");
+        const primaryTeacher = teacherIds[0];
+        const primaryHelper = helperIds.find((h) => h !== primaryTeacher) || null;
+        const createdLesson = await one(
+          "insert into lessons(e,title,at,minutes,teacher,helper,material,location,description) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id",
           e,
           str(b.title),
           stamp(b.at),
           num(b.minutes, 1440),
-          b.teacher,
-          b.helper || null,
+          primaryTeacher,
+          primaryHelper,
           url(b.material),
+          b.location ? str(b.location, 160) : "",
+          b.description ? str(b.description, 1500) : "",
         );
+        for (const tId of teacherIds) {
+          await q(
+            "insert into lesson_staff(e,lesson,uid,role) values($1,$2,$3,'Eğitmen') on conflict do nothing",
+            e,
+            createdLesson.id,
+            tId,
+          );
+        }
+        for (const hId of helperIds) {
+          await q(
+            "insert into lesson_staff(e,lesson,uid,role) values($1,$2,$3,'Yardımcı') on conflict do nothing",
+            e,
+            createdLesson.id,
+            hId,
+          );
+        }
       }
       await all("Eğitim programı güncellendi.");
+      break;
+    }
+    case "material": {
+      const l = await lesson();
+      check(org || (await isLessonStaff(l, uid)));
+      const matType = b.materialType
+        ? str(b.materialType, 40)
+        : "Bağlantı";
+      check(
+        ["Not", "Sunum", "PDF", "Kaynak Kodu", "Video", "Bağlantı"].includes(
+          matType,
+        ),
+        "Geçersiz materyal türü.",
+        400,
+      );
+      if (b.file) {
+        await one(
+          "select 1 from files where id=$1 and e=$2 and uid=$3",
+          id(b.file),
+          e,
+          uid,
+        );
+      }
+      check(
+        b.url || b.file || b.text,
+        "Bağlantı, dosya veya açıklama girin.",
+        400,
+      );
+      await entry({
+        lesson: l.id,
+        lessonTitle: l.title,
+        title: str(b.title, 120),
+        materialType: matType,
+        url: url(b.url),
+        file: b.file || "",
+        text: b.text ? str(b.text, 1500) : "",
+      });
+      detail.lesson = l.id;
+      break;
+    }
+    case "declareDuration": {
+      const l = await lesson();
+      check(await isLessonStaff(l, uid), "Bu dersin görevlisi değilsiniz.", 403);
+      const mins = num(b.minutes, 1440, 1);
+      const note = b.note ? str(b.note, 300) : "";
+      await entry({
+        lesson: l.id,
+        lessonTitle: l.title,
+        minutes: mins,
+        note,
+      });
+      await q(
+        "insert into messages(uid,e,body) select uid,$1,$2 from roles where e=$1 and role='Organizatör'",
+        e,
+        ev.title + " · " + l.title + " için " + mins + " dk gerçekleşen süre beyanı girildi.",
+      );
+      detail.lesson = l.id;
+      detail.minutes = mins;
       break;
     }
     case "qr":
@@ -659,20 +927,20 @@ export async function mutate(
           "Kod geçersiz veya süresi dolmuş.",
           403,
         );
+        const lateMs = Number(c.lateMinutes ?? 15) * 60000;
+        const attState = +now - +l.at > lateMs ? "Geç" : "Katıldı";
         await q(
           "insert into attendance values($1,$2,$3,$4)",
           e,
           l.id,
           uid,
-          +now - +l.at > 900000 ? "Geç" : "Katıldı",
+          attState,
         );
+        detail.lesson = l.id;
+        detail.state = attState;
         break;
       }
-      check(
-        org ||
-          (l.teacher === uid && roles.includes("Eğitmen")) ||
-          (l.helper === uid && roles.includes("Yardımcı")),
-      );
+      check(org || (await isLessonStaff(l, uid)));
       if (a === "qr") {
         const code = token();
         await q(
@@ -702,22 +970,38 @@ export async function mutate(
         b.uid,
         b.state,
       );
-      if (b.state === "Yok")
-        await notify(b.uid, l.title + " için devamsızlık kaydı girildi.");
+      if (b.state === "Yok") {
+        const [stat] = await q(
+          "select count(*) as total,count(*) filter(where state in ('Katıldı','Geç','Mazeretli')) as valid from lessons ls left join attendance a on a.lesson=ls.id and a.uid=$1 where ls.e=$2 and ls.at<=now()",
+          b.uid,
+          e,
+        );
+        const rate = +stat.total ? Math.round((100 * +stat.valid) / +stat.total) : 100;
+        await notify(
+          b.uid,
+          l.title +
+            " için devamsızlık kaydı girildi." +
+            (rate < Number(c.threshold ?? 70)
+              ? ` Devam oranınız (%${rate}) gereken eşiğin (%${c.threshold ?? 70}) altına düştü.`
+              : ""),
+        );
+      }
       break;
     }
     case "tariff": {
       check(org);
       const l = await lesson();
-      check([l.teacher, l.helper].includes(id(b.uid)));
+      const targetUid = id(b.uid);
+      check(await isLessonStaff(l, targetUid));
       const hourly = num(b.rate);
       detail.hourly = hourly;
       detail.lesson = l.id;
+      detail.target = targetUid;
       await q(
         "insert into rates values($1,$2,$3,$4) on conflict(e,lesson,uid) do update set hourly=excluded.hourly",
         e,
         l.id,
-        b.uid,
+        targetUid,
         hourly,
       );
       break;
@@ -725,41 +1009,58 @@ export async function mutate(
     case "pay": {
       check(org);
       const l = await lesson();
-      check([l.teacher, l.helper].includes(id(b.uid)));
+      const targetUid = id(b.uid);
+      check(await isLessonStaff(l, targetUid));
       const note = b.note ? str(b.note) : "";
       if (note)
         await one(
           "select 1 from payments where lesson=$1 and uid=$2 and note=''",
           l.id,
-          b.uid,
+          targetUid,
         );
+      const rateVal = b.rate
+        ? num(b.rate)
+        : (
+            await one(
+              "select hourly from rates where lesson=$1 and uid=$2",
+              l.id,
+              targetUid,
+            )
+          ).hourly;
+      const minutesVal = num(b.minutes, 1440, note ? -1440 : 1);
       await q(
-        "insert into payments(e,lesson,uid,rate,minutes,note) values($1,$2,$3,$4,$5,$6)",
+        "insert into payments(e,lesson,uid,rate,minutes,note,status) values($1,$2,$3,$4,$5,$6,'Onaylandı')",
         e,
         l.id,
-        b.uid,
-        b.rate
-          ? num(b.rate)
-          : (
-              await one(
-                "select hourly from rates where lesson=$1 and uid=$2",
-                l.id,
-                b.uid,
-              )
-            ).hourly,
-        num(b.minutes, 1440, note ? -1440 : 1),
+        targetUid,
+        rateVal,
+        minutesVal,
         note,
       );
+      detail.target = targetUid;
+      detail.lesson = l.id;
+      detail.minutes = minutesVal;
+      detail.rate = Number(rateVal);
+      detail.isCorrection = Boolean(note);
+      detail.note = note;
+      detail.reason = note;
       break;
     }
-    case "paid":
+    case "paid": {
       check(org);
+      const payNote = b.paymentNote ? str(b.paymentNote, 300) : "";
+      const paidAt = b.paidAt ? stamp(b.paidAt) : now;
       await one(
-        "update payments set paid=true where e=$1 and id=$2 returning id",
+        "update payments set paid=true,status='Ödendi',paid_at=$3,payment_note=$4 where e=$1 and id=$2 returning id",
         e,
         id(b.id),
+        paidAt,
+        payNote,
       );
+      detail.paidAt = paidAt;
+      detail.paymentNote = payNote;
       break;
+    }
     case "preview":
     case "allocate":
     case "reallocate": {
@@ -1201,16 +1502,40 @@ export async function mutate(
       const l = await lesson();
       check(
         a === "answer"
-          ? org ||
-              (l.teacher === uid && roles.includes("Eğitmen")) ||
-              (l.helper === uid && roles.includes("Yardımcı"))
+          ? org || (await isLessonStaff(l, uid))
           : member,
       );
-      await entry({
-        lesson: l.title,
-        text: str(b.text),
-        rating: a === "rating" ? num(b.rating, 5) : null,
-      });
+      if (a === "rating") {
+        const score = num(b.rating, 5);
+        const text = str(b.text);
+        const [existing] = await q(
+          "select id from entries where e=$1 and uid=$2 and kind='rating' and body->>'lessonId'=$3 limit 1",
+          e,
+          uid,
+          l.id,
+        );
+        if (existing) {
+          await q(
+            "update entries set body=$1,created=now() where id=$2",
+            { lessonId: l.id, lesson: l.title, text, rating: score },
+            existing.id,
+          );
+        } else {
+          await entry({ lessonId: l.id, lesson: l.title, text, rating: score });
+        }
+        break;
+      }
+      const parentId = a === "answer" && b.parent ? id(b.parent) : null;
+      await entry(
+        {
+          lessonId: l.id,
+          lesson: l.title,
+          text: str(b.text),
+          rating: null,
+        },
+        null,
+        parentId,
+      );
       break;
     }
     case "post": {
@@ -1279,26 +1604,113 @@ export async function mutate(
     }
     case "issue": {
       check(org);
-      await peer();
-      const [v] = await q(
-        "select count(*) as total,count(*) filter(where state in ('Katıldı','Geç','Mazeretli')) as valid from lessons l left join attendance a on lesson=l.id and uid=$1 where l.e=$2 and l.at<=now()",
-        b.uid,
-        e,
-      );
+      const targetUid = id(b.uid);
+      const certRole = b.role ? str(b.role, 30) : "Katılımcı";
       check(
-        +v.total > 0 && (100 * v.valid) / v.total >= c.threshold,
-        "Devam koşulu sağlanmadı.",
-        409,
+        ["Katılımcı", "Eğitmen", "Yardımcı", "Jüri", "Ödül"].includes(certRole),
+        "Geçersiz belge rolü.",
+        400,
       );
-      const person = await one("select name from users where id=$1", b.uid);
+      if (certRole === "Katılımcı") {
+        await peer();
+        const [v] = await q(
+          "select count(*) as total,count(*) filter(where state in ('Katıldı','Geç','Mazeretli')) as valid from lessons l left join attendance a on lesson=l.id and uid=$1 where l.e=$2 and l.at<=now()",
+          targetUid,
+          e,
+        );
+        check(
+          +v.total > 0 && (100 * v.valid) / v.total >= c.threshold,
+          "Devam koşulu sağlanmadı.",
+          409,
+        );
+      } else if (certRole === "Ödül") {
+        await peer();
+      } else {
+        await one(
+          "select 1 from roles where e=$1 and uid=$2 and role=$3",
+          e,
+          targetUid,
+          certRole,
+        );
+      }
+      const person = await one("select name from users where id=$1", targetUid);
+      const awardTitle = b.awardTitle ? str(b.awardTitle, 120) : "";
+      const certTitle =
+        certRole === "Katılımcı"
+          ? c.certificate
+          : certRole === "Ödül"
+            ? awardTitle || "Başarı ve Ödül Belgesi"
+            : certRole + " Teşekkür Belgesi";
       await q(
         "insert into certificates(e,uid,details) values($1,$2,$3)",
         e,
-        b.uid,
-        { name: person.name, title: c.certificate, event: ev.title },
+        targetUid,
+        {
+          name: person.name,
+          title: certTitle,
+          event: ev.title,
+          role: certRole,
+          awardTitle,
+          accent: c.color || "#427359",
+        },
       );
-      await notify(b.uid, "Sertifikanız hazır.");
+      await notify(targetUid, certTitle + " sertifikanız hazır.");
+      detail.role = certRole;
       break;
+    }
+    case "issueEligible": {
+      check(org);
+      let issuedCount = 0;
+      const eligibleParticipants = await q(
+        `select a.uid, u.name from applications a join users u on u.id=a.uid
+         where a.e=$1 and a.state='Katılıyor'
+         and (select count(*) from lessons l where l.e=$1 and l.at<=now()) > 0
+         and (100.0 * (select count(*) from lessons l join attendance at on at.lesson=l.id and at.uid=a.uid where l.e=$1 and l.at<=now() and at.state in ('Katıldı','Geç','Mazeretli')) / (select count(*) from lessons l where l.e=$1 and l.at<=now())) >= $2`,
+        e,
+        Number(c.threshold ?? 70),
+      );
+      for (const p of eligibleParticipants) {
+        const res = await q(
+          "insert into certificates(e,uid,details) values($1,$2,$3) on conflict do nothing returning id",
+          e,
+          p.uid,
+          {
+            name: p.name,
+            title: c.certificate,
+            event: ev.title,
+            role: "Katılımcı",
+            accent: c.color || "#427359",
+          },
+        );
+        if (res.length) {
+          issuedCount++;
+          await notify(p.uid, "Sertifikanız hazır.");
+        }
+      }
+      const staffRoles = await q(
+        "select r.uid, r.role, u.name from roles r join users u on u.id=r.uid where r.e=$1 and r.role in ('Eğitmen','Yardımcı','Jüri')",
+        e,
+      );
+      for (const sr of staffRoles) {
+        const res = await q(
+          "insert into certificates(e,uid,details) values($1,$2,$3) on conflict do nothing returning id",
+          e,
+          sr.uid,
+          {
+            name: sr.name,
+            title: sr.role + " Teşekkür Belgesi",
+            event: ev.title,
+            role: sr.role,
+            accent: c.color || "#427359",
+          },
+        );
+        if (res.length) {
+          issuedCount++;
+          await notify(sr.uid, sr.role + " belgeniz hazır.");
+        }
+      }
+      detail.issuedCount = issuedCount;
+      return json({ ok: true, issuedCount });
     }
     case "revoke":
       check(org);

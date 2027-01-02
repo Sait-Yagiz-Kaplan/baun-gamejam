@@ -36,9 +36,24 @@ export async function schedule(c) {
         );
       }
     }
+    // 1-hour training reminder
     await c.query(`insert into messages(uid,e,body,reminder)
  select a.uid,l.e,v.title||' · '||l.title||' eğitimi bir saat içinde başlayacak.',l.id from lessons l join events v on v.id=l.e join applications a on l.e=a.e
  where a.state='Katılıyor' and v.status='Yayında' and l.at>now() and l.at<=now()+interval '1 hour' on conflict do nothing`);
+    // 6-hour game submission reminder
+    await c.query(`insert into messages(uid,e,body,reminder_key)
+ select a.uid,v.id,v.title||' · Oyun teslim son tarihine 6 saatten az kaldı.','submit:'||v.id||':'||a.uid
+ from events v join applications a on a.e=v.id
+ where v.status='Yayında' and a.state='Katılıyor' and v.ends>now() and v.ends<=now()+interval '6 hours'
+ on conflict do nothing`);
+    // 24-hour jury evaluation reminder for judges with unapproved final games
+    await c.query(`insert into messages(uid,e,body,reminder_key)
+ select distinct r.uid,v.id,v.title||' · Jüri değerlendirmesi için son 24 saat, eksik puanlamalarınızı tamamlayın.','jury:'||v.id||':'||r.uid
+ from events v join roles r on r.e=v.id and r.role='Jüri'
+ join games g on g.e=v.id and g.final
+ where v.status='Yayında' and v.results>now() and v.results<=now()+interval '24 hours'
+ and not exists(select 1 from jury j where j.e=v.id and j.game=g.id and j.uid=r.uid and j.approved)
+ on conflict do nothing`);
     await c.query("commit");
   } catch (error) {
     await c.query("rollback");

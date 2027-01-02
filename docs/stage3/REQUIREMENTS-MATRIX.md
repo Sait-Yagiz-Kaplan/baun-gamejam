@@ -15,7 +15,7 @@
 | R003 | 01.c | G1 | Tek kişide birden çok rol | Tamamlandı | Tamamlandı | G1: Çoklu rol (Organizatör+Eğitmen) gerçek DB/API testi G1-04 | F kullanıcı |
 | R004 | 01.d | G1 | Etkinliğe kapsamlı yetki ve birden çok organizatör | Kısmi | Tamamlandı | G1: Etkinlik bazlı çoklu organizatör + çapraz etkinlik 403 izolasyonu G1-04 | F kullanıcı, G rol |
 | R005 | 01.e | G1 | Profil güncelleme ve parola değiştirme/sıfırlama | Kısmi | Tamamlandı | G1: Profil + POST /api/password (oturum rotasyonu) + tek kullanımlık reset; G1-03 | F kullanıcı |
-| R006 | 01.f | G1 | Hesap açma, etkinleştirme ve oturum iptali | Kısmi | Kısmi | G1: logoutAll + audit eklendi (G1-03); yerel SMTP retry kanıtı G4 kapsamında | F kullanıcı, G kimlik |
+| R006 | 01.f | G1 | Hesap açma, etkinleştirme ve oturum iptali | Kısmi | Tamamlandı | G4: logoutAll, hesap aktivasyon/iptal ve gerçek loopback SMTP hata/tekrar deneme kanıtı; G1-03 + G4-01 | F kullanıcı, G kimlik |
 | R007 | 02.a | G5 | Etkinlik oluşturma, taslak/yayın/arşiv ve aynı yıl birden fazla etkinlik | Kısmi | Kısmi | `db/001.sql:4`; `lib/actions.ts:132–206`; `scripts/db.mjs` üç sentetik etkinlik | F etkinlik |
 | R008 | 02.b | G5 | Önceki ayarları kopyalama | Tamamlandı | Tamamlandı | `lib/actions.ts:132–140`; `tests/flows.spec.ts`; targeted kabul 20 | F etkinlik |
 | R009 | 02.c | G5 | Etkinlik başlık, yıl, açıklama, yer, iletişim ve kuralları | Kısmi | Kısmi | `lib/actions.ts:145–163`; `app/page.tsx` `evFields` | F etkinlik |
@@ -33,7 +33,7 @@
 | R021 | 03.g | G2 | Dinamik alan/zorunluluk ayarı | Kısmi | Tamamlandı | G2: parseQuestionDefs ile dinamik soru tipi ve zorunlu/opsiyonel ayarları; unit + G2-01 | F başvuru, A yapılandırma |
 | R022 | 03.h | G2 | Mükerrer başvuru engeli | Tamamlandı | Tamamlandı | G2: DB PK (e,uid) + eşzamanlı POST 200/409; API 04 | F başvuru, A bütünlük |
 | R023 | 03.i | G2 | Süre içinde başvuru güncelleme ve sonuç takibi | Kısmi | Tamamlandı | G2: POST /api/updateApplication ile süre içinde güncelleme ve transkript değişiminde yeniden doğrulama; G2-01 | F başvuru |
-| R024 | 03.j | G2 | Başvuru alındı e-postası | Kısmi | Kısmi | G2: Başvuru alındı mesajı kuyruğa ekleniyor; yerel SMTP teslim/retry testi G4 kapsamında | F başvuru/bildirim |
+| R024 | 03.j | G2 | Başvuru alındı e-postası | Kısmi | Tamamlandı | G4: Başvuru/kabul e-postası kuyruğu ve gerçek loopback SMTP teslim/tekrar deneme; G4-01 | F başvuru/bildirim |
 | R025 | 04.a | G2 | Filtreleme ve transkript inceleme | Kısmi | Tamamlandı | G2: Sunucu tarafı aday filtreleme (appCategory/appGrade/appFaculty/appState/appSearch) + transkript erişimi; G2-02 | F seçim, Test/perf |
 | R026 | 04.b | G6 | GitHub API ve portfolyo değerlendirme | Eksik | Eksik | `lib/actions.ts:238–249` yalnız URL saklıyor; paketlerde GitHub istemcisi yok | F seçim |
 | R027 | 04.c | G2 | Organizatörlerin bağımsız puanı ve özel notları | Kısmi | Tamamlandı | G2: reviews.note ile organizatör bağımsız puanı ve gizli özel notları (adaylardan izole); G2-02 | F seçim |
@@ -42,28 +42,28 @@
 | R030 | 04.f | G2 | Önceki yıllarda ret tespiti ve önceliği | Kısmi | Tamamlandı | G2: Önceki yıl ret tespiti + yapılandırılabilir öncelik puanı (priorityBonusRejected) ve sıralama; G2-02 (ACC-03) | F seçim |
 | R031 | 04.g | G2 | Puan sıralama, asil/yedek listesi, gerekçeli manuel karar | Kısmi | Tamamlandı | G2: Öncelik puanlı sıralama, önerilen Asil/Yedek ve gerekçeli manuel karar; G2-02 + API 06/08 | F seçim/kabul |
 | R032 | 04.h | G2 | Dışa aktarma | Kısmi | Tamamlandı | G2: Adaylar ekranında filtrelenmiş aday CSV ve Excel dışa aktarımı; app/page.tsx | F seçim, F rapor |
-| R033 | 05.a | G4 | Kabulde otomatik hesap açma ve kabul e-postası | Kısmi | Kısmi | `actions.ts:287–316`; `scripts/worker.mjs`; `users` | F kabul |
-| R034 | 05.b | G4 | Tek kullanımlık geçici parola veya süreli aktivasyon | Kısmi | Kısmi | `lib/core.ts:125–234`; `tickets` tek kullanım | F kabul, G kimlik |
-| R035 | 05.c | G4 | Katılım onayı/ret, son tarih ve süresi dolmuş davet | Kısmi | Kısmi | `actions.ts:287–316`; `scripts/tasks.mjs` | F kabul |
-| R036 | 05.d | G4 | Boş kontenjan için yedek daveti | Kısmi | Kısmi | `scripts/tasks.mjs`; kabul test kaynağı 08 | F kabul |
-| R037 | 05.e | G4 | E-posta durum izleme ve başarısız gönderi tekrar denemesi | Kısmi | Kısmi | `messages.sent/tries/retry`; `scripts/worker.mjs` | F kabul/bildirim |
-| R038 | 06.a | G4 | Eğitim gün/saat/yer, başlık/açıklama ve süre | Kısmi | Kısmi | `db/001.sql:18`; `actions.ts:318–352`; form | F eğitim |
-| R039 | 06.b | G4 | Birden fazla eğitmen ve yardımcı atama | Hatalı | Hatalı | Tek `teacher`, tek `helper` alanı `db/001.sql:18`; `actions.ts:318–352` | F eğitim |
-| R040 | 06.c | G4 | Takvim ve program değişikliği bildirimi | Kısmi | Kısmi | Ders listesi `app/page.tsx`; `actions.ts` notify; `scripts/tasks.mjs` | F eğitim/bildirim |
-| R041 | 06.d | G4 | Not/sunum/PDF/kod/video/link paylaşımı | Kısmi | Kısmi | `lessons.material` URL; `actions.ts:318–352`; dosya API | F eğitim/dosya |
-| R042 | 06.e | G4 | Katılımcı erişimi, soru-cevap | Kısmi | Kısmi | `read.ts` lessons/entries; `actions.ts:659–679`; UI Program | F eğitim |
-| R043 | 06.f | G4 | Eğitim değerlendirmeleri | Kısmi | Kısmi | `actions.ts:659–679` `rating`; UI | F eğitim |
-| R044 | 07.a | G4 | Eğitmen/yardımcı için kişi ve ders bazlı ayrı ücret | Kısmi | Kısmi | `rates(e,lesson,uid)` `db/002.sql`; `actions.ts:409–425` | F eğitim/ücret |
-| R045 | 07.b | G4 | Planlanan ve gerçekleşen ders süresini kaydetme | Kısmi | Kısmi | `lessons.minutes`; `payments.minutes`; UI Hakediş | F ücret |
-| R046 | 07.c | G4 | Organizator onayı ile gerçekleşen dakika üzerinden otomatik hesap | Kısmi | Kısmi | `payments.amount` generated column `db/001.sql:20`; `actions.ts:426–456` | F ücret |
-| R047 | 07.d | G4 | Kişi/etkinlik toplam süre, hakediş ve ödeme durumları | Kısmi | Kısmi | `lib/read.ts` metrics, payments; UI Hakedişler | F ücret/rapor |
-| R048 | 07.e | G4 | Ödeme tarihi/açıklaması ve tarife değişince eski onayın korunması | Kısmi | Kısmi | `payments` freeze trigger `db/001.sql:32–43`; `actions.ts:426–456` | F ücret, A bütünlük |
-| R049 | 07.f | G4 | Düzeltme geçmişi ve denetim kaydı | Hatalı | Hatalı | `actions.ts` audit insert; `db/001.sql:31,44`; targeted 17 | F ücret, G audit |
-| R050 | 07.g | G4 | Eğitmen sadece kendi hakedişini, organizatör raporu/dışa aktarımı | Kısmi | Kısmi | `read.ts` rates/payments `uid=$3`; targeted 18 | G rol-kaynak, F rapor |
-| R051 | 08.a | G4 | Oturum bazlı manuel yoklama | Tamamlandı | Tamamlandı | `actions.ts:353–408`; `attendance` PK | F yoklama |
-| R052 | 08.b | G4 | Süreli QR, geç katılım ve mükerrer engeli | Kısmi | Kısmi | `actions.ts:353–408`; `db/001.sql:19`; targeted 08/09; API 09 | F yoklama |
-| R053 | 08.c | G4 | Mazeretli/mazeretsiz devamsızlık ve devam eşiği | Kısmi | Kısmi | `attendance.state`; `config.threshold`; `actions.ts:745–767` | F yoklama |
-| R054 | 08.d | G4 | Öğrencinin kendi devamı ve değişiklik geçmişi | Kısmi | Kısmi | `read.ts` attendance owner filter; UI Panel; audit | F yoklama |
+| R033 | 05.a | G4 | Kabulde otomatik hesap açma ve kabul e-postası | Kısmi | Tamamlandı | G4: POST /api/admitAccount ile otomatik hesap açma ve kabul e-postası kuyruğu; G4-02 | F kabul |
+| R034 | 05.b | G4 | Tek kullanımlık geçici parola veya süreli aktivasyon | Kısmi | Tamamlandı | G4: Tek kullanımlık süreli admit aktivasyon bağlantısı + must_change_password zorunlu parola değişimi; G4-02 (ACC-05) | F kabul, G kimlik |
+| R035 | 05.c | G4 | Katılım onayı/ret, son tarih ve süresi dolmuş davet | Kısmi | Tamamlandı | G4: accept/decline katılım onayı/reddi, son tarih ve süresi dolan davetler; API 07/08 + G4-02 | F kabul |
+| R036 | 05.d | G4 | Boş kontenjan için yedek daveti | Kısmi | Tamamlandı | G4: Süre dolumunda (schedule) ve redde (decline) otomatik sıradaki doğrulanmış yedek daveti; API 08 + G4-02 | F kabul |
+| R037 | 05.e | G4 | E-posta durum izleme ve başarısız gönderi tekrar denemesi | Kısmi | Tamamlandı | G4: mailQueue UI, last_error, POST /api/retryMail ve gerçek loopback SMTP 450 hata+retry testi; G4-01 (ACC-04) | F kabul/bildirim |
+| R038 | 06.a | G4 | Eğitim gün/saat/yer, başlık/açıklama ve süre | Kısmi | Tamamlandı | G4: Ders gün/saat/süre, location ve description alanları; G4-03 | F eğitim |
+| R039 | 06.b | G4 | Birden fazla eğitmen ve yardımcı atama | Hatalı | Tamamlandı | G4: lesson_staff çoklu eğitmen ve yardımcı eğitmen tablosu + assignLessonStaff; G4-03 | F eğitim |
+| R040 | 06.c | G4 | Takvim ve program değişikliği bildirimi | Kısmi | Tamamlandı | G4: Program değişikliği bildirimi (reschedule), 1 saat eğitim hatırlatması; API + tasks.mjs | F eğitim/bildirim |
+| R041 | 06.d | G4 | Not/sunum/PDF/kod/video/link paylaşımı | Kısmi | Tamamlandı | G4: POST /api/material ile ders başına çoklu Not/Sunum/PDF/Kaynak Kodu/Video/Bağlantı paylaşımı; G4-03 | F eğitim/dosya |
+| R042 | 06.e | G4 | Katılımcı erişimi, soru-cevap | Kısmi | Tamamlandı | G4: Katılımcı materyal erişimi, soru-cevap parent bağı ve çoklu eğitmen yanıt yetkisi; G4-03 | F eğitim |
+| R043 | 06.f | G4 | Eğitim değerlendirmeleri | Kısmi | Tamamlandı | G4: Ders başına tekil/güncellenebilir katılımcı değerlendirmesi (1-5); lib/actions.ts | F eğitim |
+| R044 | 07.a | G4 | Eğitmen/yardımcı için kişi ve ders bazlı ayrı ücret | Kısmi | Tamamlandı | G4: lesson_staff destekli kişi ve ders bazlı bağımsız eğitmen/yardımcı ücret tarifesi; G4-03 | F eğitim/ücret |
+| R045 | 07.b | G4 | Planlanan ve gerçekleşen ders süresini kaydetme | Kısmi | Tamamlandı | G4: Planlanan süre + eğitmen POST /api/declareDuration gerçekleşen süre beyanı; G4-03 | F ücret |
+| R046 | 07.c | G4 | Organizator onayı ile gerçekleşen dakika üzerinden otomatik hesap | Kısmi | Tamamlandı | G4: Organizatör onayı ile onaylanan dakika üzerinden otomatik generated amount hesabı; G4-03 | F ücret |
+| R047 | 07.d | G4 | Kişi/etkinlik toplam süre, hakediş ve ödeme durumları | Kısmi | Tamamlandı | G4: feeSummary kişi toplam süre/hakediş, etkinlik toplam maliyeti ve Bekliyor/Onaylandı/Ödendi durumları; G4-03 | F ücret/rapor |
+| R048 | 07.e | G4 | Ödeme tarihi/açıklaması ve tarife değişince eski onayın korunması | Kısmi | Tamamlandı | G4: paid_at, payment_note ve freeze() trigger ile geçmiş onaylı hakediş koruması (23514); G4-03 (ACC-16) | F ücret, A bütünlük |
+| R049 | 07.f | G4 | Düzeltme geçmişi ve denetim kaydı | Hatalı | Tamamlandı | G4: Düzeltme kaydı ve audit.details içinde minutes, rate, note, reason, isCorrection, lesson; G4-03 (ACC-17) | F ücret, G audit |
+| R050 | 07.g | G4 | Eğitmen sadece kendi hakedişini, organizatör raporu/dışa aktarımı | Kısmi | Tamamlandı | G4: Eğitmen/yardımcı yalnızca kendi rate/payment/feeSummary kaydını görür; G4-03 (ACC-18) | G rol-kaynak, F rapor |
+| R051 | 08.a | G4 | Oturum bazlı manuel yoklama | Tamamlandı | Tamamlandı | G4: Oturum bazlı manuel yoklama (çoklu eğitmen/yardımcı destekli) ve geçmiş; API 10 | F yoklama |
+| R052 | 08.b | G4 | Süreli QR, geç katılım ve mükerrer engeli | Kısmi | Tamamlandı | G4: Süreli QR (expired 403), mükerrer engeli (409) ve yapılandırılabilir geç katılım eşiği (lateMinutes); API 09 | F yoklama |
+| R053 | 08.c | G4 | Mazeretli/mazeretsiz devamsızlık ve devam eşiği | Kısmi | Tamamlandı | G4: Mazeretli/mazeretsiz devamsızlık, attendanceReport eşik takibi ve eşik altı otomatik bildirim; lib/read.ts | F yoklama |
+| R054 | 08.d | G4 | Öğrencinin kendi devamı ve değişiklik geçmişi | Kısmi | Tamamlandı | G4: Öğrencinin kendi devam oranı ve attendanceHistory değişiklik geçmişi; lib/read.ts | F yoklama |
 | R055 | 09.a | G3 | İki kavram, iki renk, bir cümle ve alan türü ayarı | Hatalı | Tamamlandı | G3: 2 kavram + 2 renk (hex renk seçici) + 1 cümle ve yapılandırılabilir alan türleri; unit + G3-04 | F yaratıcı, UI |
 | R056 | 09.b | G3 | Son tarihe kadar güncelleme ve eksik girdi takibi | Eksik | Tamamlandı | G3: Son tarihe kadar upsert güncelleme, creativeDeadline 409 ve eksik girdi takibi (missingCreative); G3-04 | F yaratıcı |
 | R057 | 09.c | G3 | Takım öncesi gizlilik, takım sonrası yalnız kendi takımı | Hatalı | Tamamlandı | G3: Takım öncesi yalnız sahibi, takım sonrası yalnız kendi takımı (başka takım izole); API 13 + G3-04 | F yaratıcı, G kaynak |
@@ -87,18 +87,18 @@
 | R075 | 13.c | G5 | Yazılı geri bildirim ve eksik değerlendirme takibi | Kısmi | Kısmi | `jury.feedback`; `read.ts` `done/expected`; UI | F jüri |
 | R076 | 13.d | G5 | Onaylı puan koruması, nihai puan ve eşitlik | Kısmi | Kısmi | `db/001.sql:32–43`; `read.ts` score; README | F jüri, A bütünlük |
 | R077 | 13.e | G5 | Çoklu ödül, planlı sonuç ve halk oylaması | Kısmi | Kısmi | `actions.ts:642–650`; announce/result; entries award | F jüri |
-| R078 | 14.a | G4 | Etkinlik/rol bazlı, zamanlanmış duyuru | Kısmi | Kısmi | `actions.ts:651–669`; `messages.due` | F bildirim |
-| R079 | 14.b | G4 | Uygulama içi/e-posta, okunma ve şablon yönetimi | Kısmi | Kısmi | `messages`; `scripts/worker.mjs`; `app/page.tsx` Bildirimler | F bildirim |
-| R080 | 14.c | G4 | Başvuru, kabul, ders, teslim ve jüri hatırlatmaları | Kısmi | Kısmi | `actions.ts` notify; `scripts/tasks.mjs` | F bildirim |
+| R078 | 14.a | G4 | Etkinlik/rol bazlı, zamanlanmış duyuru | Kısmi | Tamamlandı | G4: Etkinlik ve rol bazlı, due ile zamanlanmış duyurular; API 19 | F bildirim |
+| R079 | 14.b | G4 | Uygulama içi/e-posta, okunma ve şablon yönetimi | Kısmi | Tamamlandı | G4: Uygulama içi/e-posta bildirimleri, okunma durumu, mailQueue hata/retry görünümü; API 19 + G4-01 | F bildirim |
+| R080 | 14.c | G4 | Başvuru, kabul, ders, teslim ve jüri hatırlatmaları | Kısmi | Tamamlandı | G4: Başvuru, kabul, eğitim (1s), oyun teslimi (6s) ve jüri değerlendirme (24s) hatırlatmaları; G4-04 | F bildirim |
 | R081 | 15.a | G7 | Fotoğraf/video paylaşımı, açıklama ve albüm | Kısmi | Kısmi | `actions.ts:681–700`; `app/page.tsx` Duvar | F sosyal |
 | R082 | 15.b | G7 | Beğeni, yorum, kişi/takım etiketi ve uygunsuz içerik bildirimi | Kısmi | Kısmi | `actions.ts:702–744`; `entries` unique like | F sosyal |
 | R083 | 15.c | G7 | Moderasyon ve görünürlük izni | Kısmi | Kısmi | `entries.hidden`; `read.ts` visibility; `actions.ts` hide | F sosyal, G kaynak |
 | R084 | 15.d | G7 | Etkinlik/tarih filtreli albüm ve canlı büyük ekran | Eksik | Eksik | `app/page.tsx` Duvar; 10 sn refresh | F sosyal/UI |
 | R085 | 15.e | G7 | Görsel optimizasyonu | Kısmi | Kısmi | `lib/files.ts` `sharp` rotate/encode; `app/page.tsx` Next Image | F sosyal/Test |
-| R086 | 16.a | G4 | Katılımcı/eğitmen/yardımcı/jüri/ödül belgeleri | Hatalı | Hatalı | `actions.ts:745–767`; `certificates`; `app/page.tsx` Belgeler | F belge |
-| R087 | 16.b | G4 | Etkinlik şablonu ve PDF üretimi | Kısmi | Kısmi | `lib/files.ts` `document()`; `config.certificate` | F belge |
-| R088 | 16.c | G4 | Devam/katılım koşuluna göre otomatik tanımlama | Kısmi | Kısmi | `actions.ts:745–767`; manuel UI “Sertifika oluştur” | F belge |
-| R089 | 16.d | G1 | Benzersiz doğrulama, iptal ve geçmiş belge | Kısmi | Kısmi | G1: GET /api/verify anonimde maskelenmiş holder (G1-02); tam belge rol/QR akışı G4 | F belge, G veri |
+| R086 | 16.a | G4 | Katılımcı/eğitmen/yardımcı/jüri/ödül belgeleri | Hatalı | Tamamlandı | G4: Katılımcı, Eğitmen, Yardımcı, Jüri ve Ödül belgeleri (rol bazlı unique index); G4-04 | F belge |
+| R087 | 16.b | G4 | Etkinlik şablonu ve PDF üretimi | Kısmi | Tamamlandı | G4: Etkinlik vurgu rengi, rol şablonu ve gömülü QR doğrulamalı PDF üretimi; G4-04 | F belge |
+| R088 | 16.c | G4 | Devam/katılım koşuluna göre otomatik tanımlama | Kısmi | Tamamlandı | G4: POST /api/issueEligible ile devam/rol koşulunu sağlayanlara otomatik toplu belge tanımlama; G4-04 | F belge |
+| R089 | 16.d | G1 | Benzersiz doğrulama, iptal ve geçmiş belge | Kısmi | Tamamlandı | G4: UUID+QR doğrulama, anonim maskeleme, iptal (revoked=true/PDF 403) ve geçmiş belgeler; G1-02 + G4-04 (ACC-22) | F belge, G veri |
 | R090 | 17.a | G5 | Sponsor adı/logo/link/kategori/nakdi/ayni destek | Kısmi | Kısmi | `actions.ts` sponsor/entries; UI Organizasyon | F bütçe |
 | R091 | 17.b | G5 | Bütçe, gelir/gider ve harcama kategorileri | Kısmi | Kısmi | `actions.ts` income/expense/food; `read.ts` metrics | F bütçe/rapor |
 | R092 | 17.c | G5 | Eğitmen maliyetlerini bütçeye yansıtma | Kısmi | Kısmi | `read.ts` fees; UI bakiye | F bütçe |
@@ -114,7 +114,7 @@
 | R102 | 19.c | G5 | Hakediş, takım teslimi, jüri ilerlemesi, sonuç ve bütçe | Kısmi | Kısmi | `read.ts` `metrics`; UI Organizasyon | F rapor |
 | R103 | 19.d | G5 | Grafik, tablo, filtre ve CSV/Excel/PDF | Kısmi | Kısmi | `app/page.tsx` CSV/Excel/bar; `/api/report` | F rapor |
 | R104 | 20.a | G3 | Kontenjan/öncelik/başvuru alanı/takım kuralı/katılım eşiği yönetimi | Kısmi | Tamamlandı | G3: Kontenjanlar, kategori kotaları, öncelikler, başvuru alanları, takım kuralları ve devam eşiği yönetim panelinden yapılandırılabilir; G2+G3 | A yapılandırma |
-| R105 | 20.b | G4 | Yaratıcı girdi, ücret, jüri ölçütü ve sertifika koşulu ayarı | Kısmi | Kısmi | config `creative`, `rubric`, `certificate`, `threshold`; `rates` | A yapılandırma |
+| R105 | 20.b | G4 | Yaratıcı girdi, ücret, jüri ölçütü ve sertifika koşulu ayarı | Kısmi | Tamamlandı | G4: Yaratıcı girdi türleri, bağımsız ücret tarifeleri, jüri ölçütü ve sertifika koşulu panelden ayarlanabilir; G3+G4 | A yapılandırma |
 | R106 | 20.c | G5 | Tarih ve görsel temalarının kaynak kodda sabit olmaması | Hatalı | Hatalı | tarihler/renk config; `app/page.tsx` `art()` ve CSS sabit font/assets | A yapılandırma, UI |
 | R107 | 21.a | G6 | Modüler katman ayrımı, tekrar kullanım ve tutarlı API | Kısmi | Kısmi | `app/api/[action]/route.ts`; `lib/*`; `packages/domain` | A mimari |
 | R108 | 21.b | G6 | TypeScript tip güvenliği ve merkezi hata yönetimi | Kısmi | Kısmi | `tsconfig.json`, `lib/core.ts` `run`; `Problem`; check/lint/build PASS | A mimari/kod |
@@ -166,24 +166,24 @@
 | ACC-01 | Duplicate application rejected | G2 | Tamamlandı | Tamamlandı | G2: Eşzamanlı mükerrer başvuru 200/409 + DB PK (e,uid); API 04 |
 | ACC-02 | Concurrent admissions cannot exceed the final seat | G3 | Kısmi | Tamamlandı | G3: Hem iki eşzamanlı davet (API 06) hem iki eşzamanlı katılım onayı accept yarışı [200,409] + 1 onaylı satır doğrulandı; G3-01 |
 | ACC-03 | Previously rejected applicant recognized | G2 | Kısmi | Tamamlandı | G2: Önceki yıl ret tespiti (rejected=1) ve otomatik öncelik sıralaması doğrulandı; G2-02 |
-| ACC-04 | Admission persists on email failure and email can be retried | G4 | Kısmi | Kısmi | Targeted raw NOT_RUN: decision persisted and one notification queued; worker/SMTP failure and retry not simulated. |
-| ACC-05 | Temporary credential cannot be reused | G4 | Kısmi | Kısmi | Targeted raw PASS: synthetic account activated once (HTTP 200), token reuse rejected (HTTP 400). This is activation, not acceptance-issued credentials. |
+| ACC-04 | Admission persists on email failure and email can be retried | G4 | Kısmi | Tamamlandı | G4: Gerçek loopback SMTP 450 arızasında kabul (Davet) korundu, tries=1/last_error kaydedildi; retryMail sonrası teslim edildi; G4-01 |
+| ACC-05 | Temporary credential cannot be reused | G4 | Kısmi | Tamamlandı | G4: Kabul tek kullanımlık kimlik bağlantısı (redeemAdmission) ilk kullanımda 200, tekrarda 400; G4-02 |
 | ACC-06 | Unauthorized access to another applicant's transcript denied | G6 | Tamamlandı | Tamamlandı | Targeted raw PASS: owner HTTP 200, another synthetic applicant HTTP 403, transcript foreign key/binding observed. |
 | ACC-07 | Unauthorized event access denied | G6 | Tamamlandı | Tamamlandı | Targeted raw PASS: foreign-event team mutation HTTP 403 and no foreign membership created. Other resource/role pairs remain outside this single scenario. |
-| ACC-08 | Expired QR rejected | G4 | Tamamlandı | Tamamlandı | Targeted raw PASS: expired QR scan HTTP 403 and attendance row count 0. |
-| ACC-09 | Duplicate attendance rejected | G4 | Tamamlandı | Tamamlandı | Targeted raw PASS: first scan HTTP 200, duplicate HTTP 409, one attendance row. |
+| ACC-08 | Expired QR rejected | G4 | Tamamlandı | Tamamlandı | G4: Süresi dolmuş QR 403 ve 0 yoklama satırı; API 09 |
+| ACC-09 | Duplicate attendance rejected | G4 | Tamamlandı | Tamamlandı | G4: Mükerrer yoklama 409 ve tek kayıt; API 09 |
 | ACC-10 | Designer shortage cannot yield invalid teams | G3 | Hatalı | Tamamlandı | G3: 3 programcı+1 tasarımcı boyut 2 durumunda preview ve allocate HTTP 409 reddi, 0 geçersiz takım; G3-02 |
 | ACC-11 | Jam theme cannot be read early | G5 | Kısmi | Kısmi | Targeted raw PASS: anonymous state omitted the future theme and organizer state retained it. Other roles/endpoints not tested. |
 | ACC-12 | Departed member's team permissions are updated | G3 | Eksik | Tamamlandı | G3: POST /api/withdraw sonrası state=Ayrıldı, team=null ve tüm takım işlemleri HTTP 403; G3-03 |
 | ACC-13 | Submission after deadline rejected | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: after deadline submission returned HTTP 409 and inserted no game row. |
 | ACC-14 | Judge cannot change another judge's score | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: forged uid did not alter judge A's score; judge B wrote a separate row. |
 | ACC-15 | Invalid jury weights rejected | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: configured zero rubric weight returned HTTP 400 and inserted no jury row. |
-| ACC-16 | Approved fee record remains immutable | G4 | Tamamlandı | Tamamlandı | Targeted raw PASS: PostgreSQL immutability trigger rejected rate update with SQLSTATE 23514. |
-| ACC-17 | Duration correction is audited | G4 | Hatalı | Hatalı | Targeted raw FAIL: correction row/note persisted, but the audit JSON contained only target and omitted reason/minutes. |
-| ACC-18 | Another person's fee is not readable | G4 | Tamamlandı | Tamamlandı | Targeted raw PASS: another instructor/helper state response omitted the other instructor's rates and payments. |
+| ACC-16 | Approved fee record remains immutable | G4 | Tamamlandı | Tamamlandı | G4: Onaylı hakediş rate/minutes değişikliği PostgreSQL 23514 ile reddedildi; ödeme geçişi korundu; G4-03 |
+| ACC-17 | Duration correction is audited | G4 | Hatalı | Tamamlandı | G4: Süre düzeltmesi audit.details içinde minutes, rate, note, reason, isCorrection olarak kaydedildi; G4-03 |
+| ACC-18 | Another person's fee is not readable | G4 | Tamamlandı | Tamamlandı | G4: Başka eğitmen/yardımcının rate, payment ve feeSummary verisi okunamadı; G4-03 |
 | ACC-19 | Malicious or unauthorized file rejected | G6 | Kısmi | Kısmi | Targeted raw NOT_RUN: safe invalid content HTTP 415, valid safe PNG HTTP 200, foreign file HTTP 403; no malware sample/scanner behavior exercised. |
 | ACC-20 | New event theme does not alter an archived event | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: copied event theme changed while archived event's stored theme remained unchanged. |
 | ACC-21 | Application remains usable during GitHub outage | G6 | Kısmi | Kısmi | Targeted raw PASS only stored a reserved .invalid URL; no GitHub API or simulated outage. Source has no API integration, so real outage behavior remains untested; baseline submission stores the URL. |
-| ACC-22 | Revoked certificate is invalid | G4 | Tamamlandı | Tamamlandı | Targeted raw PASS: verification reported revoked=true and PDF returned HTTP 403. Verify endpoint still exposes certificate details (separate privacy finding). |
+| ACC-22 | Revoked certificate is invalid | G4 | Tamamlandı | Tamamlandı | G4: İptal edilen belge verify valid=false/revoked=true, PDF HTTP 403; G4-04 |
 | ACC-23 | HTML5 game is isolated | G5 | Tamamlandı | Tamamlandı | Targeted raw FAIL was a locator timeout before reaching the game. Existing real browser suite test 29 passed: iframe origin null and document.cookie isolated. |
 | ACC-24 | Concurrent votes remain consistent | G5 | Tamamlandı | Tamamlandı | Targeted raw PASS: concurrent vote responses HTTP 200/409 and exactly one DB vote row. |

@@ -57,13 +57,20 @@ export async function GET(r: NextRequest, { params }: Context) {
         });
       }
       check(!row.revoked);
-      return document(row.details.title, [
-        "BAUN GameJam",
-        row.details.event,
-        row.details.name,
-        row.issued.toLocaleDateString("tr-TR"),
-        row.id,
-      ]);
+      return document(
+        row.details.title,
+        [
+          "BAUN GameJam",
+          row.details.event,
+          row.details.role ? row.details.role + " · " + row.details.name : row.details.name,
+          row.issued.toLocaleDateString("tr-TR"),
+          row.id,
+        ],
+        {
+          accent: row.details.accent,
+          verifyUrl: (env.APP_ORIGIN || "http://127.0.0.1:3088") + "/?tab=Sertifika&id=" + row.id,
+        },
+      );
     }
     if (action === "report")
       return document(
@@ -110,6 +117,7 @@ export async function POST(r: NextRequest, { params }: Context) {
         "logoutAll",
         "register",
         "reset",
+        "redeemAdmission",
         "forgot",
         "activate",
         "disable",
