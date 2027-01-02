@@ -120,9 +120,9 @@
 | R108 | 21.b | G6 | TypeScript tip güvenliği ve merkezi hata yönetimi | Kısmi | Tamamlandı | G6: Strict TypeScript, merkezi Problem hata yönetimi ve Zod/düz gövde doğrulaması; check+lint+build PASS | A mimari/kod |
 | R109 | 21.c | G6 | Dev/test/prod ayrımı ve uzun işler | Kısmi | Tamamlandı | G6: İzole test şeması, Compose dev/prod ayrımı, arka plan worker ve mailer ayrımı; G4-01 + scripts/test.mjs | A mimari |
 | R110 | 21.d | G6 | Harici servis kesintisi ve gerekçeli mimari dokümantasyonu | Kısmi | Tamamlandı | G6: Harici servis kesintisinde (SMTP 450 + GitHub 503/bağlantı reddi) sistemin bozulmaması kanıtlandı; G4-01 + G6-01 | A mimari, G doküman |
-| R111 | 21.e | G6 | İlişkisel normalizasyon, ER, anahtar/index/kısıt | Kısmi | Kısmi | G6: 7 sıralı SQL migrasyonu, PK/FK/trigger/index tamam; ER diyagramı G8 kapsamında eklenecek | A veri |
+| R111 | 21.e | G6 | İlişkisel normalizasyon, ER, anahtar/index/kısıt | Kısmi | Tamamlandı | G8: 7 sıralı SQL migrasyonu, PK/FK/trigger/index ve Mermaid ER diyagramı (docs/ARCHITECTURE-AND-ER.md); G8-03 | A veri |
 | R112 | 21.f | G6 | Mükerrer DB seviyesinde engel ve kritik transaction | Tamamlandı | Tamamlandı | G6: DB PK/unique indexler, FOR UPDATE kilitleri ve transaction bütünlüğü; API 04/06/18 + G3-01 + G5-02 | A bütünlük |
-| R113 | 21.g | G6 | Eşzamanlılık kontrolü, migration, örnek veri, backup/restore | Kısmi | Kısmi | G6: Eşzamanlı davet, kabul, sürümleme ve oy yarışları geçti; yedekleme/geri yükleme doğrulaması G8 | A concurrency |
+| R113 | 21.g | G6 | Eşzamanlılık kontrolü, migration, örnek veri, backup/restore | Kısmi | Tamamlandı | G8: Eşzamanlı yarış testleri + izole PostgreSQL şema yedekleme/geri yükleme bütünlük doğrulaması; G8-02 | A concurrency |
 | R114 | 22.a | G1 | Güvenli kimlik doğrulama/parola özeti | Kısmi | Tamamlandı | G1: Scrypt + timingSafeEqual + parola değiştirme/sıfırlama; unit + G1-03 | G kimlik |
 | R115 | 22.b | G1 | Güvenli oturum, iptal, süre ve cookie | Kısmi | Tamamlandı | G1: HttpOnly/SameSite/Secure cookie, logout, logoutAll, parola değişiminde oturum iptali; API 02 + G1-03 | G kimlik |
 | R116 | 22.c | G1 | Tek kullanımlık süreli reset/aktivasyon | Tamamlandı | Tamamlandı | G1: Tek kullanımlık süreli aktivasyon/reset; API 24 | G kimlik |
@@ -132,7 +132,7 @@
 | R120 | 23.b | G6 | XSS/CSRF/IDOR-BOLA | Kısmi | Tamamlandı | G6: React escape, Origin+x-jam CSRF ve kapsamlı IDOR/BOLA matrisi doğrulandı; API 02 + G6-03 | G web |
 | R121 | 23.c | G6 | İstemci/sunucu doğrulaması, API rate limit | Kısmi | Tamamlandı | G6: İstemci+sunucu Zod doğrulaması, chunked dahil 64KB gövde sınırı (413) ve hız sınırlaması; flows 32 + G6-03 | G web |
 | R122 | 23.d | G6 | HTTPS ve güvenlik başlıkları | Kısmi | Kısmi | G6: X-Frame-Options DENY, CSP, nosniff, Referrer-Policy, Permissions-Policy ve HSTS (HTTPS) doğrulandı (G6-03); canlı TLS kapsam dışı | G web/live |
-| R123 | 23.e | G6 | Sır/bağımlılık güvenliği ve hata mesajları | Kısmi | Kısmi | G6: Ortam değişkenleri, genel hata mesajları ve sıfır sır sızıntısı doğrulandı; bağımlılık taraması G8 | G web |
+| R123 | 23.e | G6 | Sır/bağımlılık güvenliği ve hata mesajları | Kısmi | Tamamlandı | G8: Ortam değişkenleri, genel hata mesajları, sıfır sır kontrolü (G8-03) ve pnpm audit --prod (0 zafiyet) | G web |
 | R124 | 23.f | G6 | Kritik işlem denetim kaydı | Kısmi | Tamamlandı | G6: Tüm kritik işlemler + login_failed + süre düzeltmeleri sanitizeAudit ile immutable audit tablosunda; G1-03 + G4-03 | G audit |
 | R125 | 24.a | G6 | Dosya allowlist, içerik tipi/imza ve boyut | Kısmi | Tamamlandı | G6: Allowlist, magic bytes, PDF 10MB (413), HTML 5MB (413), ZIP traversal (415) ve ZIP bombası (422); G2-01 + G6-02 | G dosya |
 | R126 | 24.b | G6 | Güvenli dosya adı, zararlı taraması ve kota | Kısmi | Tamamlandı | G6: UUID temp dosya, Windows Defender MpCmdRun gerçek tarama, fail-closed 422 kanıtı, EICAR SHA-256 kontrolü ve 50MB kullanıcı/500MB etkinlik depolama kotası (413); G6-02 (ACC-19) | G dosya |
@@ -150,14 +150,14 @@
 | R138 | 25.g | G7 | Birim/entegrasyon/E2E, yetki/iş kuralı/dosya/hata/concurrency testleri | Kısmi | Tamamlandı | G7: 64/64 birim, entegrasyon, E2E, yetki, eşzamanlılık, SMTP retry, GitHub outage ve dosya güvenliği testi; node scripts/test.mjs | Test |
 | R139 | 25.h | G7 | Ölçümlü performans | Kısmi | Tamamlandı | G7: 40 seri istek (p50 9.15ms / p95 12.26ms) ve 20 eşzamanlı GET /api/state (p50 150.19ms / p95 239.78ms, %100 200); browser 30 + G7-03 | Test perf |
 | R140 | 25.i | G7 | Arıza/boş/yükleniyor durumlarının tekrarlanabilir raporu | Kısmi | Tamamlandı | G7: Tekrarlanabilir izole şema test koşusu ve PROGRESS.md/STAGE3-REPORT.md kanıt kayıtları; G0-G7 | Test docs |
-| R141 | 27.a | G8 | GitHub deposu ve hedef revision | Tamamlandı | Tamamlandı | `git rev-parse HEAD`; `git status --short` | Git |
-| R142 | 27.b | G8 | Anlamlı commit geçmişi, branch/merge/release ve `.gitignore`/repoda sır bulunmaması | Kısmi | Kısmi | `git log --oneline -5` son beş açıklayıcı commit’i gösterdi; `.gitignore` sır/DB yollarını hariç tutuyor | Git/G güvenlik |
-| R143 | 27.c | G8 | README kurulum ve deploy talimatı | Kısmi | Kısmi | `repo\README.md`; `docs\NOTICE.md`; `docs\PACKAGES.md` | Doküman |
-| R144 | 27.d | G8 | Teknoloji gerekçeleri, mimari ve ER diyagramı | Kısmi | Kısmi | README mimari gerekçesi; `db/*.sql` | Doküman/A |
-| R145 | 27.e | G8 | Yetki matrisi, API dokümanı, tehdit analizi ve test raporu | Kısmi | Kısmi | `app/api/openapi`; README; reports; `.github/workflows/ci.yml`; `.github/check-ci.py` | Doküman/G/Test |
-| R146 | 27.f | G8 | Yedekleme/geri yükleme ve bilinen sınırlılıklar | Kısmi | Kısmi | README backup; `reports/verification.md` | Doküman/A |
-| R147 | 27.g | G8 | İnternetten HTTPS erişim, üretim DB/env/demo hesapları ve canlı site | Doğrulanamadı | Doğrulanamadı | Caddy/Compose prod tanımı; canlıya alma bu denetim kapsamında yasak | Git/docs/live |
-| R148 | 27.h | G8 | Üç örnek etkinlik: açık başvuru, eğitim/yarışma, tamamlanmış arşiv | Kısmi | Kısmi | `scripts/db.mjs` synthetic seed; coordinator fresh schema/migration/seed and suite | Git/docs/live |
+| R141 | 27.a | G8 | GitHub deposu ve hedef revision | Tamamlandı | Tamamlandı | G8: dev/stage3-neon-compliance-20270102 dalı temiz ve atomik grup geçmişiyle hazır | Git |
+| R142 | 27.b | G8 | Anlamlı commit geçmişi, branch/merge/release ve `.gitignore`/repoda sır bulunmaması | Kısmi | Tamamlandı | G8: Her grup için anlamlı atomik commit, docs/RELEASE-NOTES.md, .gitignore ve sır taraması; G8-03 | Git/G güvenlik |
+| R143 | 27.c | G8 | README kurulum ve deploy talimatı | Kısmi | Tamamlandı | G8: Güncel README.md (10 MB PDF sınırı, BAÜN kuralları, yerel/Compose/deploy, doküman bağlantıları); G8-03 | Doküman |
+| R144 | 27.d | G8 | Teknoloji gerekçeleri, mimari ve ER diyagramı | Kısmi | Tamamlandı | G8: docs/ARCHITECTURE-AND-ER.md (teknoloji gerekçeleri, mimari ve tüm tablolarla Mermaid ER diyagramı); G8-03 | Doküman/A |
+| R145 | 27.e | G8 | Yetki matrisi, API dokümanı, tehdit analizi ve test raporu | Kısmi | Tamamlandı | G8: docs/PERMISSION-MATRIX.md, docs/THREAT-MODEL.md, güncel OpenAPI 3.1.0 (/api/openapi) ve STAGE3-REPORT.md; G8-01/G8-03 | Doküman/G/Test |
+| R146 | 27.f | G8 | Yedekleme/geri yükleme ve bilinen sınırlılıklar | Kısmi | Tamamlandı | G8: Yedekleme/geri yükleme talimatı + izole PostgreSQL geri yükleme testi (G8-02) ve bilinen sınırlılıklar | Doküman/A |
+| R147 | 27.g | G8 | İnternetten HTTPS erişim, üretim DB/env/demo hesapları ve canlı site | Doğrulanamadı | Doğrulanamadı | Çevrimdışı kapsam kuralı gereği canlı internet HTTPS, DNS, TLS, üretim DB/yayın yapılmadı (2 puan beklemede) | Git/docs/live |
+| R148 | 27.h | G8 | Üç örnek etkinlik: açık başvuru, eğitim/yarışma, tamamlanmış arşiv | Kısmi | Tamamlandı | G8: Üç örnek etkinlik (açık başvuru Kış Jam, aktif Kampüs Jam, arşiv Bahar Jam) doğrulandı; G8-01 | Git/docs/live |
 
 ## 2. 24 Resmî Kabul Senaryosu Matrisi (Bölüm 26)
 

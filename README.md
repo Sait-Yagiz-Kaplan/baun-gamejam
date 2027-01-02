@@ -1,10 +1,10 @@
 # BAUN GameJam
 
-Balıkesir Üniversitesi için Türkçe etkinlik, eğitim ve oyun teslim uygulaması. Üç sentetik etkinlikle yerel denemeye hazır. Kaynak PDF ve önceki planlama dosyaları bu çalışma alanında bulunamadı. Kapsam, teslim talimatından çıkarıldı. Resmî kabul eşleştirmesi henüz yapılmadı.
+Balıkesir Üniversitesi Bilgisayar Mühendisliği İleri İnternet Programlama dönem projesi şartnamesine uygun olarak geliştirilmiş Türkçe kamp ve Game Jam yönetim platformu. Üç sentetik etkinlikle (başvurusu açık `Kış Jam`, yarışma aşamasında `Kampüs Jam`, arşivlenmiş `Bahar Jam`) yerel denemeye hazırdır.
 
 ![BAUN GameJam ana sayfası](reports/desktop.png)
 
-[Telefon](reports/mobile.png) · [Organizatör](reports/organizer.png) · [Oyun](reports/game.png) · [Test sonuçları](reports/test-results.txt) · [Kapsam ve sınırlar](reports/verification.md)
+[Telefon](reports/mobile.png) · [Organizatör](reports/organizer.png) · [Oyun](reports/game.png) · [Mimari ve ER Diyagramı](docs/ARCHITECTURE-AND-ER.md) · [Yetki Matrisi](docs/PERMISSION-MATRIX.md) · [Tehdit Analizi](docs/THREAT-MODEL.md) · [Sürüm Notları](docs/RELEASE-NOTES.md) · [148 Madde Matrisi](docs/stage3/REQUIREMENTS-MATRIX.md) · [Aşama 3 Raporu](docs/stage3/STAGE3-REPORT.md)
 
 ## Bu Windows bilgisayarında
 
@@ -26,12 +26,13 @@ Tüm demo kullanıcılarında yalnızca bu kuruluma özgü ortak parola kullanı
 
 | E-posta | Deneme yolu |
 |---|---|
-| aday@example.test | Kış Jam → Başvuru yap |
-| org@example.test | Adaylar → doğrulama → puan → gerekçeli davet |
-| admin@example.test | Hesaplar ve etkinlik yönetimi |
-| efe@example.test, ada@example.test | Kampüs Jam → Takım, görev ve teslim |
-| egitmen@example.test | Kampüs Jam → Program, QR ve hakediş |
-| asistan@example.test | Program → manuel yoklama |
+| ogrenci@ogr.balikesir.edu.test, ogrenci2@ogr.balikesir.edu.test | Kış Jam → BAÜN başvuru formu (zorunlu alanlar + ≤10 MB PDF transkript) |
+| aday@example.test | BAÜN dışı alan adı reddi ve mentor/oylama akışı |
+| org@example.test | Adaylar → manuel doğrulama → puan + özel not → gerekçeli davet |
+| admin@example.test | Hesaplar (retention/anonimleştirme) ve etkinlik yönetimi |
+| efe@example.test, ada@example.test | Kampüs Jam → Takım, görev, yaratıcı girdi, teslim ve ayrılma |
+| egitmen@example.test | Kampüs Jam → Program, çoklu eğitmen, QR, materyal ve hakediş |
+| asistan@example.test | Program → manuel yoklama ve bağımsız yardımcı ücreti |
 | juri@example.test | Organizatör bir sürümü kesinleştirdikten sonra Jüri |
 | cem@example.test, deniz@example.test, ece@example.test, can@example.test | Diğer takımlar ve katılımcı akışları |
 
@@ -78,8 +79,10 @@ Testleri 3088 ve 3079 portları boşken çalıştırın. Test komutu geçici bir
 - Ayrı NestJS katmanı eklenmedi. Tek uygulamanın oturum, yetki ve işlem sınırlarını Next.js Route Handlers içinde tutmak seçildi. Prisma yerine parametreli pg sorguları ve sıralı SQL migrasyonları kullanıldı. Birleşik foreign key, kısmi unique index ve PostgreSQL tetikleyicileri doğrudan şemada görülebilir.
 - Kimlik doğrulama uygulama içinde. Node scrypt, rastgele tuz, özetlenmiş 12 saatlik oturum, tek kullanımlık aktivasyon ve sıfırlama, HttpOnly ve SameSite cookie, HTTPS ortamında Secure, Origin ve özel başlık kontrolü uygulanır. Yetki, etkinlik ve kaynak ilişkileri sunucuda denetlenir. Uygulama seviyesinde bağımsız güvenlik incelemesi yapılmadı.
 - PostgreSQL kuyruğunda satır kilidi ve SKIP LOCKED ile SMTP gönderimi, gecikmeli yeniden deneme, davet süresi ve eğitim hatırlatmaları var. Altı başarısız denemeden sonra operatör incelemesi gerekir. İleti sunucuya ulaşıp işlem geri alınırsa tekrar gönderim olabilir.
-- Görsel ve belgeler 15 MiB ile sınırlı. Geçici karantina ve Defender veya clamdscan taraması sonrası depolanır. ZIP yalnızca indirilir. HTML oyunları ayrı bir alan adı, CSP ve sandbox ile çalışır. Geliştirmede ikili veriler PostgreSQL'de saklanır. S3 için özel kova, BUCKET, S3_ENDPOINT, AWS_REGION ve AWS kimlik bilgilerini ortamdan sağlayın. Herkese açık kova kullanmayın.
-- Görsel token'lar `app/globals.css`, etkinlik rengi ve başlıklar yönetim ekranı, özgün sahne üreticisi `scripts/art.mjs` altında. Dinamik form soruları virgülle, ölçütler `Oynanış:60,Sanat:40` biçiminde girilir. Onaylı puanlar ortalanır. Eşitlikte önce teslim zamanı, ardından kayıt kimliği kullanılır.
+- Transkript PDF belgeleri 10 MB (`10485760` byte), HTML5 oyunları 5 MB, genel görsel/ZIP dosyaları 15 MB ile sınırlıdır; kullanıcı başına 50 MB ve etkinlik başına 500 MB depolama kotası uygulanır. Geçici karantina, ZIP path traversal/bomba kontrolü ve fail-closed Defender/clamdscan taraması sonrası depolanır. ZIP yalnızca indirilir. HTML oyunları ayrı bir alan adı, CSP ve sandbox ile çalışır. Geliştirmede ikili veriler PostgreSQL'de saklanır. S3 için özel kova, BUCKET, S3_ENDPOINT, AWS_REGION ve AWS kimlik bilgilerini ortamdan sağlayın. Herkese açık kova kullanmayın.
+- Görsel token'lar `app/globals.css`, etkinlik rengi, yazı tipi, düzeni ve dinamik logo/kapak/arka plan varlıkları yönetim ekranından ayarlanır ve `theme_snapshots` tablosunda tarihsel olarak korunur. Dinamik form soruları virgülle (opsiyonel için `?` veya `|optional`), ölçütler `Oynanış:60,Sanat:40` biçiminde girilir. Onaylı puanlar ortalanır; eşitlikte oy sayısı, ardından teslim zamanı ve kayıt kimliği kullanılır.
+- BAÜN öğrencilik doğrulaması yalnız `@ogr.balikesir.edu.tr` / `@balikesir.edu.tr` (yerel `DEMO=1` modunda sentetik `@ogr.balikesir.edu.test`) alan adlarını, 9–12 haneli öğrenci numarasını ve zorunlu PDF transkripti kabul eder; OBS entegrasyonu varmış gibi varsayılmaz, tüm onay/ret kararları organizatör manuel doğrulaması olarak kaydedilir.
+- Teknik dokümantasyon: [Mimari ve ER Diyagramı](docs/ARCHITECTURE-AND-ER.md), [Rol ve Yetki Matrisi](docs/PERMISSION-MATRIX.md), [Tehdit Analizi](docs/THREAT-MODEL.md), [Sürüm Notları](docs/RELEASE-NOTES.md).
 
 ## Üretim dağıtımı
 

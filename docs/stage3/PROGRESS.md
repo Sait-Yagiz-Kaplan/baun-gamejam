@@ -227,3 +227,41 @@ Running 64 tests using 1 worker
   64 passed (47.5s)
 ```
 - **Çözülemeyenler:** Grup 7 kapsamındaki tüm maddeler tamamlandı ve doğrulandı.
+
+## Grup 8 — Teknik Dokümantasyon, ER Diyagramı, Yetki Matrisi, Tehdit Modeli ve Nihai Rapor
+
+- **Kapsanan madde ID'leri:** `R110` (`21.e`), `R112` (`21.g`), `R123` (`23.e`), `R141`–`R148` (`27.a`–`27.h`) ve tüm 148 satır / 24 kabul yeniden değerlendirmesi
+- **Yapılan değişiklikler:**
+  - `docs/ARCHITECTURE-AND-ER.md`: Modüler mimari gerekçeleri, harici servis kesintisi stratejisi, tüm 19+ tabloyu içeren Mermaid ER diyagramı, bütünlük kısıtları ve tetikleyici özeti.
+  - `docs/PERMISSION-MATRIX.md`: 8 şartname rolü + Mentor için tüm GET/POST uç noktaları yetki ve kaynak sahipliği matrisi.
+  - `docs/THREAT-MODEL.md`: OWASP ASVS / STRIDE tehdit modeli, güven sınırları, otomatik test eşlemesi ve kalan üretim bağımlılıkları.
+  - `docs/RELEASE-NOTES.md` & `README.md`: Güncel kurulum, 10 MB PDF sınırı, BAÜN manuel doğrulama ilkeleri ve tüm doküman bağlantıları.
+  - `tests/group8-docs-ops.spec.ts`: OpenAPI 3.1.0 tam kapsama, 3 sentetik etkinlik fazı doğrulaması, izole PostgreSQL şeması üzerinde gerçek yedekleme/geri yükleme (backup/restore) bütünlük doğrulaması ve sır sızıntısı kontrolü.
+  - `docs/stage3/REQUIREMENTS-MATRIX.md`, `docs/stage3/PROGRESS.md`, `docs/stage3/STAGE3-REPORT.md`.
+- **Kontrol/Lint/Build/Audit:**
+  - `tsc --noEmit`: exit 0
+  - `eslint app lib`: exit 0
+  - `next build`: exit 0
+  - `pnpm audit --prod`: `No known vulnerabilities found` (exit 0)
+- **Test çıktısı (`node scripts/test.mjs`):**
+```text
+İzole şema test_bd990163e7a92959
+Veritabanı hazır
+Running 67 tests using 1 worker
+  ok  1..24 tests\api.spec.ts (24/24 passed)
+  ok  25..30 tests\browser.spec.ts (6/6 passed; 40 seri istek p50 / p95 (ms) 9.61 13.88)
+  ok  31..32 tests\flows.spec.ts (2/2 passed)
+  ok  33..36 tests\group1-compliance.spec.ts (4/4 passed)
+  ok  37..38 tests\group2-compliance.spec.ts (2/2 passed)
+  ok  39..42 tests\group3-compliance.spec.ts (4/4 passed)
+  ok  43..46 tests\group4-compliance.spec.ts (4/4 passed)
+  ok  47..49 tests\group5-compliance.spec.ts (3/3 passed)
+  ok  50..52 tests\group6-compliance.spec.ts (3/3 passed)
+  ok  53..55 tests\group7-ui-perf.spec.ts (3/3 passed; 20 eszamanli GET /api/state p50 189.75ms / p95 233.51ms / toplam 245.52ms)
+  ok  56 tests\group8-docs-ops.spec.ts › G8-01 OpenAPI 3.1.0 şeması tüm Aşama 3 uç noktalarını içerir ve 3 örnek etkinlik aşaması hazırdır (41ms)
+  ok  57 tests\group8-docs-ops.spec.ts › G8-02 İzole PostgreSQL şeması üzerinden yedekleme ve geri yükleme (backup/restore) bütünlük doğrulaması (381ms)
+  ok  58 tests\group8-docs-ops.spec.ts › G8-03 Teknik dokümanlar eksiksiz ve kaynak depoda gizli anahtar/parola bulunmaz (10ms)
+  ok  59..67 tests\unit.spec.ts (9/9 passed)
+  67 passed (48.2s)
+```
+- **Çözülemeyenler / Çevrimdışı kapsam sınırları:** `23.d` (canlı TLS/HTTPS kısmi) ve `27.g` (canlı internet yayını doğrulanamadı) çevrimdışı geliştirme/test kapsamı dışındadır ve raporlanmıştır.
